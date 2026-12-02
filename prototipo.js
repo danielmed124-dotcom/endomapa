@@ -81,7 +81,7 @@ function atualizarLadosDosMapas() {
   document.querySelectorAll('[data-assinatura-manual]').forEach(canvas => {
     const mapa = canvas.closest('[data-mapa-editor]');
     const vista = mapa?.dataset.mapaEditor;
-    const permitido = vistasComLados.has(vista);
+    const permitido = vistasComLados.has(vista) || vista.startsWith("mulleriana-");
     let botao = mapa?.querySelector('[data-inserir-lados]');
     if (permitido && !botao) {
       botao = document.createElement('button');

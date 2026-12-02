@@ -752,6 +752,7 @@
     if (opcoesHidrosalpinge) opcoesHidrosalpinge.hidden = escolha !== 'especiais' || document.querySelector('[data-mapa-especial]').value !== 'hidrosalpinge';
     document.querySelector('[data-opcoes-histerectomia]').hidden = escolha !== 'especiais' || document.querySelector('[data-mapa-especial]').value !== 'histerectomia';
     opcaoEspecialSagital.hidden = escolha === "especiais" && resolverVista(escolha) === vistaFalha;
+    window.endocartaMullerianas.mostrar(escolha === 'especiais' && document.querySelector('[data-mapa-especial]').value === 'malformacoes-mullerianas');
     const vistasVisiveis = vistasDaEscolha(escolha);
     escolha = resolverVista(escolha);
     document.querySelectorAll("[data-vista-manual]").forEach(function (vista) {
@@ -767,6 +768,7 @@
   function resolverVista(escolha) {
     if (escolha !== 'especiais') return escolha;
     const especial = document.querySelector('[data-mapa-especial]').value;
+    if (especial === 'malformacoes-mullerianas') return window.endocartaMullerianas.vista();
     if (especial === 'histerectomia') return window.endocartaHisterectomias.vista();
     return especial === 'hidrosalpinge' ? document.querySelector('[data-lado-hidrosalpinge]').value : especial;
   }
@@ -778,6 +780,7 @@
   }
 
   function nomeDaVista(vista) {
+    const nomeMulleriana=window.endocartaMullerianas.nome(vista); if(nomeMulleriana)return nomeMulleriana;
     const histerectomia = window.endocartaHisterectomias.modelos.find(m => m.id === vista);
     if (histerectomia) return histerectomia.nome;
     const lado = document.querySelector(`[data-lado-hidrosalpinge] option[value="${vista}"]`);
@@ -1371,7 +1374,7 @@
         tracos: JSON.parse(JSON.stringify(canetas.get(vista).tracos)),
       };
     });
-    return { versao: 1, histerectomia: window.endocartaHisterectomias.capturar(), especialSagital: incluirSagital.checked, documento: documento?.capturar(), escalaCinza: Boolean(opcaoEscalaCinza?.checked), transparenciaCinza: obterTransparenciaCinza(), escolha: document.querySelector('input[name="vistas-editor"]:checked')?.value || 'coronal', especial: document.querySelector('[data-mapa-especial]').value, hidrosalpinge: document.querySelector('[data-lado-hidrosalpinge]')?.value || 'hidrosalpinge-direita', ativa: vistaAtiva, vistas };
+    return { versao: 1, histerectomia: window.endocartaHisterectomias.capturar(), especialSagital: incluirSagital.checked, documento: documento?.capturar(), escalaCinza: Boolean(opcaoEscalaCinza?.checked), transparenciaCinza: obterTransparenciaCinza(), escolha: document.querySelector('input[name="vistas-editor"]:checked')?.value || 'coronal', especial: document.querySelector('[data-mapa-especial]').value==='malformacoes-mullerianas' ? window.endocartaMullerianas.vista() : document.querySelector('[data-mapa-especial]').value, hidrosalpinge: document.querySelector('[data-lado-hidrosalpinge]')?.value || 'hidrosalpinge-direita', ativa: vistaAtiva, vistas };
   }
 
   function validarMontagemEditavel(montagem) {
@@ -1387,6 +1390,8 @@
     });
     const ids = mapasManuais.map(m => m.dataset.mapaEditor);
     const especiais = Array.from(document.querySelector('[data-mapa-especial]').options, o => o.value);
+    especiais.push(...window.endocartaMullerianas.modelos.map(m=>m.id));
+    especiais.splice(especiais.indexOf('malformacoes-mullerianas'),1);
     especiais.push('utero-retrofletido'); // Compatibilidade com montagens anteriores.
     const falhar = () => { throw new Error('Esta montagem contém dados incompatíveis. O mapa aberto foi preservado.'); };
     if (montagem?.versao !== 1 || !montagem.vistas || !['coronal','sagital','ambas','especiais'].includes(montagem.escolha) || !especiais.includes(montagem.especial) || !ids.includes(montagem.ativa)) falhar();
@@ -1399,6 +1404,7 @@
     if (montagem.especial === 'hidrosalpinge' && !lados.includes(montagem.hidrosalpinge)) falhar();
     // Montagens anteriores à hidrosalpinge não possuem as três novas vistas.
     const vistas = { ...montagem.vistas };
+    for (const id of ids.filter(id => id.startsWith("mulleriana-"))) if (!Object.hasOwn(vistas,id)) vistas[id]={lesoes:[],tracos:[]};
     for (const modelo of window.endocartaHisterectomias.modelos) if (!Object.hasOwn(vistas, modelo.id)) vistas[modelo.id] = {lesoes:[],tracos:[]};
     // Mapas salvos antes do mapa abdominal continuam abrindo sem esta vista.
     if (!Object.hasOwn(vistas, 'ceco-apendice-ileo-diafragma')) vistas['ceco-apendice-ileo-diafragma'] = {lesoes:[],tracos:[]};
@@ -1500,7 +1506,8 @@
       const legado=document.createElement('option');legado.value='utero-retrofletido';
       legado.textContent='Útero retrofletido (mapa salvo)';legado.hidden=true;legado.disabled=true;seletorEspecial.append(legado);
     }
-    seletorEspecial.value = montagem.especial;
+    if (window.endocartaMullerianas.selecionar(montagem.especial)) seletorEspecial.value='malformacoes-mullerianas';
+    else seletorEspecial.value = montagem.especial;
     window.endocartaHisterectomias.restaurar(montagem.histerectomia);
     const ladoHidrosalpinge = document.querySelector('[data-lado-hidrosalpinge]');
     if (ladoHidrosalpinge) ladoHidrosalpinge.value = montagem.hidrosalpinge || 'hidrosalpinge-direita';
@@ -1763,10 +1770,42 @@
     await window.endocartaAnastomoses.pronto;
     const base = await carregarImagem(fonteBase);
     const canvas = document.createElement("canvas");
-    canvas.width = base.naturalWidth;
-    canvas.height = base.naturalHeight;
+    const geradoMulleriana = fonteBase.includes('malformacoes-harmonizadas/');
+    canvas.width = geradoMulleriana ? 1086 : base.naturalWidth;
+    canvas.height = geradoMulleriana ? 1448 : base.naturalHeight;
     const contexto = canvas.getContext("2d");
     contexto.drawImage(base, 0, 0, canvas.width, canvas.height);
+
+    // Ajuste visual da prévia, sem alterar os PNGs aprovados.
+    const paletaMulleriana = {"arqueado": [0.85, 5], "bicorno-bicolo": [0.83, 1], "bicorno": [0.83, 1], "didelfo-obstrucao-direita": [0.7, 3], "didelfo-obstrucao-esquerda": [0.7, -8], "didelfo-septo-completo": [0.68, -12], "didelfo-septo-parcial": [0.68, -10], "didelfo": [0.75, 2], "septado-completo": [0.85, 5], "septado-incompleto": [0.85, 5], "unicorno-comunicante": [0.85, -10], "unicorno-direito": [0.83, 1], "unicorno-esquerdo": [0.65, -7], "unicorno-remanescente-1": [0.8, -6], "unicorno-remanescente-2": [0.9, 0]};
+    const slugMulleriana = /malformacoes\/([^/?]+)\.png/.exec(fonteBase)?.[1];
+    const ajusteMulleriana = paletaMulleriana[slugMulleriana];
+    const matrizesMullerianasV3 = {"malformacoes/unicorno-esquerdo.png": [[1.0671, -0.2618, 0.1947], [0.2757, 0.5661, 0.1581], [0.2908, -0.2538, 0.9629]], "malformacoes/unicorno-comunicante.png": [[1.173, -0.5337, 0.3607], [0.233, 0.5464, 0.2206], [0.2037, -0.1909, 0.9872]], "malformacoes-harmonizadas/didelfo.jpg": [[1.0108, -0.1301, 0.1192], [0.1195, 0.8097, 0.0708], [0.1097, -0.1467, 1.0369]], "malformacoes-harmonizadas/didelfo-septo-completo.jpg": [[0.9339, 0.0503, 0.0158], [-0.0178, 1.0462, -0.0284], [-0.0132, 0.0413, 0.9718]], "malformacoes-harmonizadas/didelfo-septo-parcial.jpg": [[1.0033, -0.34, 0.3367], [0.2466, 0.5152, 0.2383], [0.2138, -0.1084, 0.8947]], "malformacoes-harmonizadas/didelfo-obstrucao-direita.jpg": [[0.9651, 0.008, 0.0268], [0.0608, 0.9536, -0.0144], [0.0767, -0.0914, 1.0147]], "malformacoes-harmonizadas/didelfo-obstrucao-esquerda.jpg": [[0.9615, 0.0383, 0.0002], [-0.0069, 1.0501, -0.0432], [-0.0195, 0.0573, 0.9622]]};
+    const chaveMullerianaV3=Object.keys(matrizesMullerianasV3).find(chave=>fonteBase.includes(chave));
+    const matrizV3=matrizesMullerianasV3[chaveMullerianaV3];
+    if (matrizV3) {
+      const image = contexto.getImageData(0,0,canvas.width,canvas.height), px=image.data;
+      for(let i=0;i<px.length;i+=4){
+        const r=px[i],g=px[i+1],b=px[i+2];
+        for(let k=0;k<3;k++)px[i+k]=matrizV3[k][0]*r+matrizV3[k][1]*g+matrizV3[k][2]*b;
+      }
+      contexto.putImageData(image,0,0);
+    } else if (ajusteMulleriana) {
+      const [sat, graus] = ajusteMulleriana;
+      const t = graus * Math.PI / 180, c = Math.cos(t), u = Math.sin(t);
+      const l = [.213,.715,.072];
+      const U = [[-.213,-.715,.928],[.143,.140,-.283],[-.787,.715,.072]];
+      const S = l.map((_,i)=>l.map((v,j)=>v*(1-sat)+(i===j?sat:0)));
+      const H = l.map((_,i)=>l.map((v,j)=>v+c*((i===j?1:0)-v)+u*U[i][j]));
+      const matrix = H.map(row=>l.map((_,j)=>row.reduce((sum,v,k)=>sum+v*S[k][j],0)));
+      const image = contexto.getImageData(0,0,canvas.width,canvas.height), px=image.data;
+      for(let i=0;i<px.length;i+=4){
+        const r=px[i], g=px[i+1], b=px[i+2];
+        for(let k=0;k<3;k++)px[i+k]=matrix[k][0]*r+matrix[k][1]*g+matrix[k][2]*b;
+      }
+      contexto.putImageData(image,0,0);
+    }
+
     if (orgaos) contexto.drawImage(orgaos, 0, 0, canvas.width, canvas.height);
     window.endocartaAnastomoses.compor(canvas, anastomoses);
     if (escalaCinza || transparenciaCinza > 0) {

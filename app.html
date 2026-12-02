@@ -12,8 +12,49 @@
     <link rel="stylesheet" href="tubas/editor.css?v=utero-20261112" />
     <link rel="stylesheet" href="painel-adesao.css?v=20261116-numeros">
     <link rel="stylesheet" href="parede-abdominal.css?v=20261101-cor-lupa">
-  <style>.modelos-adenomiose-parede{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}</style><style>.par-intestinal{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}</style><style>[data-opcoes-histerectomia] select{width:100%;min-height:44px;margin-bottom:8px;padding:10px 12px;background:#19211c;color:#f5f2e9;border:1px solid #c9a24d;border-radius:8px;font:inherit}[data-opcoes-histerectomia] option{background:#19211c;color:#f5f2e9}.opcao-vista--especiais{min-width:0;max-width:100%}[data-opcoes-histerectomia]{min-width:0}</style><style>[data-modelo*="aderencia-tracos"] img{background:#fff;border-radius:6px!important}</style><link rel="stylesheet" href="configuracoes.css?v=configuracoes-20261112"><link rel="stylesheet" href="anastomoses.css?v=20261124g"></head>
+  <style>.modelos-adenomiose-parede{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}</style><style>.par-intestinal{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}</style><style>[data-opcoes-histerectomia] select{width:100%;min-height:44px;margin-bottom:8px;padding:10px 12px;background:#19211c;color:#f5f2e9;border:1px solid #c9a24d;border-radius:8px;font:inherit}[data-opcoes-histerectomia] option{background:#19211c;color:#f5f2e9}.opcao-vista--especiais{min-width:0;max-width:100%}[data-opcoes-histerectomia]{min-width:0}</style><style>[data-modelo*="aderencia-tracos"] img{background:#fff;border-radius:6px!important}</style><link rel="stylesheet" href="configuracoes.css?v=configuracoes-20261112"><link rel="stylesheet" href="anastomoses.css?v=20261124g">
+<style id="cores-mullerianas-v2">[data-mapa-base][src*="malformacoes/arqueado.png"]{--cor-mulleriana:saturate(0.85) hue-rotate(5deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/bicorno-bicolo.png"]{--cor-mulleriana:saturate(0.83) hue-rotate(1deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/bicorno.png"]{--cor-mulleriana:saturate(0.83) hue-rotate(1deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/didelfo-obstrucao-direita.png"]{--cor-mulleriana:saturate(0.7) hue-rotate(3deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/didelfo-obstrucao-esquerda.png"]{--cor-mulleriana:saturate(0.7) hue-rotate(-8deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/didelfo-septo-completo.png"]{--cor-mulleriana:saturate(0.68) hue-rotate(-12deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/didelfo-septo-parcial.png"]{--cor-mulleriana:saturate(0.68) hue-rotate(-10deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/didelfo.png"]{--cor-mulleriana:saturate(0.75) hue-rotate(2deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/septado-completo.png"]{--cor-mulleriana:saturate(0.85) hue-rotate(5deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/septado-incompleto.png"]{--cor-mulleriana:saturate(0.85) hue-rotate(5deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/unicorno-comunicante.png"]{--cor-mulleriana:saturate(0.85) hue-rotate(-10deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/unicorno-direito.png"]{--cor-mulleriana:saturate(0.83) hue-rotate(1deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/unicorno-esquerdo.png"]{--cor-mulleriana:saturate(0.65) hue-rotate(-7deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/unicorno-remanescente-1.png"]{--cor-mulleriana:saturate(0.8) hue-rotate(-6deg);filter:var(--cor-mulleriana)}
+[data-mapa-base][src*="malformacoes/unicorno-remanescente-2.png"]{--cor-mulleriana:saturate(0.9) hue-rotate(0deg);filter:var(--cor-mulleriana)}
+.mapa-editor--cinza [data-mapa-base][src*="malformacoes/"]{filter:var(--cor-mulleriana) grayscale(1)}</style>
+<style id="cores-mullerianas-v3">[data-mapa-base][src*="malformacoes/unicorno-esquerdo.png"]{--cor-mulleriana:url(#cor-v3-unicorno-direito);filter:var(--cor-mulleriana)}.mapa-editor--cinza [data-mapa-base][src*="malformacoes/unicorno-esquerdo.png"]{filter:var(--cor-mulleriana) grayscale(1)}[data-mapa-base][src*="malformacoes/unicorno-comunicante.png"]{--cor-mulleriana:url(#cor-v3-unicorno-comunicante);filter:var(--cor-mulleriana)}.mapa-editor--cinza [data-mapa-base][src*="malformacoes/unicorno-comunicante.png"]{filter:var(--cor-mulleriana) grayscale(1)}[data-mapa-base][src*="malformacoes-harmonizadas/didelfo.jpg"]{--cor-mulleriana:url(#cor-v3-didelfo);filter:var(--cor-mulleriana)}.mapa-editor--cinza [data-mapa-base][src*="malformacoes-harmonizadas/didelfo.jpg"]{filter:var(--cor-mulleriana) grayscale(1)}[data-mapa-base][src*="malformacoes-harmonizadas/didelfo-septo-completo.jpg"]{--cor-mulleriana:url(#cor-v3-didelfo-septo-completo);filter:var(--cor-mulleriana)}.mapa-editor--cinza [data-mapa-base][src*="malformacoes-harmonizadas/didelfo-septo-completo.jpg"]{filter:var(--cor-mulleriana) grayscale(1)}[data-mapa-base][src*="malformacoes-harmonizadas/didelfo-septo-parcial.jpg"]{--cor-mulleriana:url(#cor-v3-didelfo-septo-parcial);filter:var(--cor-mulleriana)}.mapa-editor--cinza [data-mapa-base][src*="malformacoes-harmonizadas/didelfo-septo-parcial.jpg"]{filter:var(--cor-mulleriana) grayscale(1)}[data-mapa-base][src*="malformacoes-harmonizadas/didelfo-obstrucao-direita.jpg"]{--cor-mulleriana:url(#cor-v3-didelfo-obstrucao-direita);filter:var(--cor-mulleriana)}.mapa-editor--cinza [data-mapa-base][src*="malformacoes-harmonizadas/didelfo-obstrucao-direita.jpg"]{filter:var(--cor-mulleriana) grayscale(1)}[data-mapa-base][src*="malformacoes-harmonizadas/didelfo-obstrucao-esquerda.jpg"]{--cor-mulleriana:url(#cor-v3-didelfo-obstrucao-esquerda);filter:var(--cor-mulleriana)}.mapa-editor--cinza [data-mapa-base][src*="malformacoes-harmonizadas/didelfo-obstrucao-esquerda.jpg"]{filter:var(--cor-mulleriana) grayscale(1)}</style>
+<style id="menu-especial-v6">
+#mapa-especial-interno{display:none!important}
+.menu-especial-unico{min-width:0;width:100%;max-width:100%;box-sizing:border-box;color:#f5f2e9}
+.menu-especial-unico summary,.menu-especial-unico button{box-sizing:border-box;min-width:0;max-width:100%;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;font:inherit;line-height:1.35;color:#f5f2e9}
+.menu-especial-unico summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;padding:12px 13px;min-height:46px;border:1px solid #acbb8d;border-radius:8px;background:#19211c}
+.menu-especial-unico summary::-webkit-details-marker{display:none}
+.menu-especial-unico summary::after{content:'▾';color:#acbb8d;flex-shrink:0}
+.menu-especial-unico details[open]>summary::after,.menu-especial-unico[open]>summary::after{content:'▴'}
+.menu-especial-unico__lista{border:1px solid #415543;background:#111914;border-radius:8px;margin-top:5px;overflow:hidden}
+.menu-especial-unico button{background:transparent;border:0;border-bottom:1px solid #314331;min-height:44px;padding:10px 13px;cursor:pointer}
+.menu-especial-unico button:hover,.menu-especial-unico button:focus-visible{background:#27392b;outline:2px solid #acbb8d;outline-offset:-2px}
+.menu-especial-unico button[aria-pressed="true"]{color:#acbb8d;background:#25382a;font-weight:700}
+.menu-especial-unico__grupo{border-top:1px solid #425844}
+.menu-especial-unico__grupo>summary{background:#25382a;border:0;border-radius:0;font-weight:700;min-height:46px}
+.menu-especial-unico__categoria{margin-left:11px;border-left:2px solid #607c56}
+.menu-especial-unico__categoria>summary{border:0;border-radius:0;background:#1c291f;padding-left:14px;font-weight:600}
+.menu-especial-unico__categoria button{padding-left:23px}
+.menu-especial-unico__categoria:last-child{margin-bottom:6px}
+@media(max-width:999px){.editor-manual:has([data-menu-especial][open]) .documento-ajustes{visibility:hidden;pointer-events:none}}
+</style>
+<style>.opcoes-vistas,.opcao-vista--especiais{min-width:0;max-width:100%;box-sizing:border-box}.vista-manual{min-width:0;overflow-wrap:anywhere}</style>
+</head>
   <body class="autenticacao-pendente">
+<svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none"><defs><filter id="cor-v3-unicorno-direito" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.0671 -0.2618 0.1947 0 0 0.2757 0.5661 0.1581 0 0 0.2908 -0.2538 0.9629 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-unicorno-comunicante" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.173 -0.5337 0.3607 0 0 0.233 0.5464 0.2206 0 0 0.2037 -0.1909 0.9872 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.0108 -0.1301 0.1192 0 0 0.1195 0.8097 0.0708 0 0 0.1097 -0.1467 1.0369 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-septo-completo" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="0.9339 0.0503 0.0158 0 0 -0.0178 1.0462 -0.0284 0 0 -0.0132 0.0413 0.9718 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-septo-parcial" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.0033 -0.34 0.3367 0 0 0.2466 0.5152 0.2383 0 0 0.2138 -0.1084 0.8947 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-obstrucao-direita" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="0.9651 0.008 0.0268 0 0 0.0608 0.9536 -0.0144 0 0 0.0767 -0.0914 1.0147 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-obstrucao-esquerda" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="0.9615 0.0383 0.0002 0 0 -0.0069 1.0501 -0.0432 0 0 -0.0195 0.0573 0.9622 0 0 0 0 0 1 0"/></filter></defs></svg>
+
     <header class="topo">
       <div class="topo__conteudo">
         <a class="logo" href="index.html" aria-label="Página inicial do Endocarta">Endo<span>carta</span></a>
@@ -386,16 +427,19 @@
           <label class="opcao-vista">Sagital <input type="radio" name="vistas-editor" value="sagital" /></label>
           <label class="opcao-vista">Ambas <input type="radio" name="vistas-editor" value="ambas" checked /></label>
           <div class="opcao-vista opcao-vista--especiais">
-            <label class="opcao-vista__titulo">Mapas especiais <input type="radio" name="vistas-editor" value="especiais" aria-controls="mapa-especial" /></label>
-            <label class="rotulo-mapa-especial" for="mapa-especial">Selecione o mapa</label>
-            <select id="mapa-especial" data-mapa-especial><option value="falha-peritoneal-sagital">Falha peritoneal (sagital)</option><option value="ceco-apendice-ileo-diafragma">Ceco, apêndice, íleo terminal e diafragma</option><option value="parede-abdominal">Parede abdominal</option>
+            <label class="opcao-vista__titulo">Mapas especiais <input type="radio" name="vistas-editor" value="especiais" aria-controls="mapa-especial-menu" /></label>
+            <span class="rotulo-mapa-especial" id="rotulo-menu-especial">Selecione o mapa</span>
+            <select id="mapa-especial-interno" data-mapa-especial hidden aria-hidden="true" tabindex="-1"><option value="falha-peritoneal-sagital">Falha peritoneal (sagital)</option><option value="ceco-apendice-ileo-diafragma">Ceco, apêndice, íleo terminal e diafragma</option><option value="parede-abdominal">Parede abdominal</option>
               <option value="ooforectomia-direita">Ooforectomia à direita</option>
               <option value="ooforectomia-esquerda">Ooforectomia à esquerda</option>
               <option value="ooforectomia-bilateral">Ooforectomia bilateral</option>
               <option value="kissing-ovaries">Kissing Ovaries</option>
               <option value="histerectomia">Histerectomia</option>
               <option value="hidrosalpinge">Hidrosalpinge</option>
-            </select>
+            <option value="malformacoes-mullerianas">Malformações müllerianas</option></select><details id="mapa-especial-menu" class="menu-especial-unico" data-menu-especial>
+<summary aria-labelledby="rotulo-menu-especial texto-menu-especial"><span id="texto-menu-especial" data-texto-menu-especial>Selecione o mapa</span></summary>
+<div class="menu-especial-unico__lista" data-lista-menu-especial></div>
+</details>
             <div data-opcoes-histerectomia hidden>
 <label class="rotulo-mapa-especial" for="tipo-histerectomia">Tipo de histerectomia</label>
 <select id="tipo-histerectomia" data-tipo-histerectomia><option value="parcial">Parcial — colo preservado</option><option value="total">Total — sem colo</option></select>
@@ -638,6 +682,126 @@
 <img src="assets/histerectomias/total-ooforectomia-bilateral-v3.png" data-mapa-base data-src-clinica="assets/histerectomias/total-ooforectomia-bilateral-v3.png" data-src-visitante="assets/histerectomias/total-ooforectomia-bilateral-v3.png" alt="Histerectomia total — ooforectomia bilateral" draggable="false" loading="eager" />
 <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
 <div class="mapa-editor__camada" data-camada-editor="histerectomia-total-bilateral" aria-label="Lesões adicionadas ao mapa Histerectomia total — ooforectomia bilateral"></div></div></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-arqueado" aria-labelledby="titulo-mulleriana-arqueado" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-arqueado">Útero arqueado</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-arqueado" aria-pressed="false">Editar Útero arqueado</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-arqueado" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes/arqueado.png" data-mapa-base data-src-clinica="assets/malformacoes/arqueado.png" data-src-visitante="assets/malformacoes/arqueado.png" alt="Útero arqueado" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-arqueado" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-septado-incompleto" aria-labelledby="titulo-mulleriana-septado-incompleto" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-septado-incompleto">Útero septado incompleto</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-septado-incompleto" aria-pressed="false">Editar Útero septado incompleto</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-septado-incompleto" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes/septado-incompleto.png" data-mapa-base data-src-clinica="assets/malformacoes/septado-incompleto.png" data-src-visitante="assets/malformacoes/septado-incompleto.png" alt="Útero septado incompleto" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-septado-incompleto" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-septado-completo" aria-labelledby="titulo-mulleriana-septado-completo" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-septado-completo">Útero septado completo</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-septado-completo" aria-pressed="false">Editar Útero septado completo</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-septado-completo" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes/septado-completo.png" data-mapa-base data-src-clinica="assets/malformacoes/septado-completo.png" data-src-visitante="assets/malformacoes/septado-completo.png" alt="Útero septado completo" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-septado-completo" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-bicorno" aria-labelledby="titulo-mulleriana-bicorno" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-bicorno">Útero bicorno unicolo</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-bicorno" aria-pressed="false">Editar Útero bicorno unicolo</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-bicorno" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes/bicorno.png" data-mapa-base data-src-clinica="assets/malformacoes/bicorno.png" data-src-visitante="assets/malformacoes/bicorno.png" alt="Útero bicorno unicolo" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-bicorno" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-bicorno-bicolo" aria-labelledby="titulo-mulleriana-bicorno-bicolo" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-bicorno-bicolo">Útero bicorno bicolo</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-bicorno-bicolo" aria-pressed="false">Editar Útero bicorno bicolo</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-bicorno-bicolo" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes/bicorno-bicolo.png" data-mapa-base data-src-clinica="assets/malformacoes/bicorno-bicolo.png" data-src-visitante="assets/malformacoes/bicorno-bicolo.png" alt="Útero bicorno bicolo" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-bicorno-bicolo" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-unicorno-direito" aria-labelledby="titulo-mulleriana-unicorno-direito" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-unicorno-direito">Útero unicorno direito</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-unicorno-direito" aria-pressed="false">Editar Útero unicorno direito</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-unicorno-direito" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes/unicorno-esquerdo.png" data-mapa-base data-src-clinica="assets/malformacoes/unicorno-esquerdo.png" data-src-visitante="assets/malformacoes/unicorno-esquerdo.png" alt="Útero unicorno direito" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-unicorno-direito" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-unicorno-esquerdo" aria-labelledby="titulo-mulleriana-unicorno-esquerdo" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-unicorno-esquerdo">Útero unicorno esquerdo</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-unicorno-esquerdo" aria-pressed="false">Editar Útero unicorno esquerdo</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-unicorno-esquerdo" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes/unicorno-direito.png" data-mapa-base data-src-clinica="assets/malformacoes/unicorno-direito.png" data-src-visitante="assets/malformacoes/unicorno-direito.png" alt="Útero unicorno esquerdo" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-unicorno-esquerdo" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-unicorno-remanescente-1" aria-labelledby="titulo-mulleriana-unicorno-remanescente-1" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-unicorno-remanescente-1">Unicorno com remanescente uterino atrófico (1)</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-unicorno-remanescente-1" aria-pressed="false">Editar Unicorno com remanescente uterino atrófico (1)</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-unicorno-remanescente-1" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes/unicorno-remanescente-1.png" data-mapa-base data-src-clinica="assets/malformacoes/unicorno-remanescente-1.png" data-src-visitante="assets/malformacoes/unicorno-remanescente-1.png" alt="Unicorno com remanescente uterino atrófico (1)" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-unicorno-remanescente-1" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-unicorno-remanescente-2" aria-labelledby="titulo-mulleriana-unicorno-remanescente-2" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-unicorno-remanescente-2">Unicorno com remanescente uterino atrófico (2)</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-unicorno-remanescente-2" aria-pressed="false">Editar Unicorno com remanescente uterino atrófico (2)</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-unicorno-remanescente-2" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes/unicorno-remanescente-2.png" data-mapa-base data-src-clinica="assets/malformacoes/unicorno-remanescente-2.png" data-src-visitante="assets/malformacoes/unicorno-remanescente-2.png" alt="Unicorno com remanescente uterino atrófico (2)" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-unicorno-remanescente-2" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-unicorno-comunicante" aria-labelledby="titulo-mulleriana-unicorno-comunicante" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-unicorno-comunicante">Unicorno com corno comunicante</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-unicorno-comunicante" aria-pressed="false">Editar Unicorno com corno comunicante</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-unicorno-comunicante" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes/unicorno-comunicante.png" data-mapa-base data-src-clinica="assets/malformacoes/unicorno-comunicante.png" data-src-visitante="assets/malformacoes/unicorno-comunicante.png" alt="Unicorno com corno comunicante" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-unicorno-comunicante" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-didelfo" aria-labelledby="titulo-mulleriana-didelfo" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-didelfo">Útero didelfo</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-didelfo" aria-pressed="false">Editar Útero didelfo</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-didelfo" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes-harmonizadas/didelfo.jpg" data-mapa-base data-src-clinica="assets/malformacoes-harmonizadas/didelfo.jpg" data-src-visitante="assets/malformacoes-harmonizadas/didelfo.jpg" alt="Útero didelfo" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-didelfo" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-didelfo-septo-parcial" aria-labelledby="titulo-mulleriana-didelfo-septo-parcial" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-didelfo-septo-parcial">Didelfo com septo parcial</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-didelfo-septo-parcial" aria-pressed="false">Editar Didelfo com septo parcial</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-didelfo-septo-parcial" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes-harmonizadas/didelfo-septo-parcial-textura-v5.svg" data-mapa-base data-src-clinica="assets/malformacoes-harmonizadas/didelfo-septo-parcial-textura-v5.svg" data-src-visitante="assets/malformacoes-harmonizadas/didelfo-septo-parcial-textura-v5.svg" alt="Didelfo com septo parcial" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-didelfo-septo-parcial" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-didelfo-septo-completo" aria-labelledby="titulo-mulleriana-didelfo-septo-completo" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-didelfo-septo-completo">Didelfo com septo completo</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-didelfo-septo-completo" aria-pressed="false">Editar Didelfo com septo completo</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-didelfo-septo-completo" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes-harmonizadas/didelfo-septo-completo.jpg" data-mapa-base data-src-clinica="assets/malformacoes-harmonizadas/didelfo-septo-completo.jpg" data-src-visitante="assets/malformacoes-harmonizadas/didelfo-septo-completo.jpg" alt="Didelfo com septo completo" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-didelfo-septo-completo" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-didelfo-obstrucao-direita" aria-labelledby="titulo-mulleriana-didelfo-obstrucao-direita" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-didelfo-obstrucao-direita">Didelfo com obstrução da hemivagina direita</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-didelfo-obstrucao-direita" aria-pressed="false">Editar Didelfo com obstrução da hemivagina direita</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-didelfo-obstrucao-direita" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes-harmonizadas/didelfo-obstrucao-direita.jpg" data-mapa-base data-src-clinica="assets/malformacoes-harmonizadas/didelfo-obstrucao-direita.jpg" data-src-visitante="assets/malformacoes-harmonizadas/didelfo-obstrucao-direita.jpg" alt="Didelfo com obstrução da hemivagina direita" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-didelfo-obstrucao-direita" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
+<section class="vista-manual" data-vista-manual="mulleriana-didelfo-obstrucao-esquerda" aria-labelledby="titulo-mulleriana-didelfo-obstrucao-esquerda" hidden>
+<h2 class="secao-dados__titulo" id="titulo-mulleriana-didelfo-obstrucao-esquerda">Didelfo com obstrução da hemivagina esquerda</h2>
+<button class="botao botao--secundario" type="button" data-editar-vista="mulleriana-didelfo-obstrucao-esquerda" aria-pressed="false">Editar Didelfo com obstrução da hemivagina esquerda</button>
+<figure class="mapa-visual mapa-editor" data-mapa-editor="mulleriana-didelfo-obstrucao-esquerda" tabindex="0"><div class="mapa-editor__desenho">
+<img src="assets/malformacoes-harmonizadas/didelfo-obstrucao-esquerda.jpg" data-mapa-base data-src-clinica="assets/malformacoes-harmonizadas/didelfo-obstrucao-esquerda.jpg" data-src-visitante="assets/malformacoes-harmonizadas/didelfo-obstrucao-esquerda.jpg" alt="Didelfo com obstrução da hemivagina esquerda" draggable="false" loading="lazy" />
+<canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
+<div class="mapa-editor__camada" data-camada-editor="mulleriana-didelfo-obstrucao-esquerda" aria-label="Lesões adicionadas ao mapa"></div>
+</div><figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption></figure></section>
 <section class="vista-manual" data-vista-manual="sagital" aria-labelledby="titulo-mapa-manual-sagital">
           <h2 class="secao-dados__titulo" id="titulo-mapa-manual-sagital">Vista sagital</h2>
           <figure class="mapa-visual mapa-editor" data-mapa-editor="sagital" tabindex="0" aria-label="Mapa sagital. Toque ou selecione pelo teclado para editar esta vista.">
@@ -934,7 +1098,7 @@
     <script src="painel-adesao.js?v=privacidade-20261118"></script>
     <script src="configuracoes.js?v=transparencia-20261115"></script>
     <script src="app-auth.js?v=privacidade-20261118"></script>
-    <script src="histerectomias.js?v=histerectomias-20261110"></script><script src="prototipo.js?v=ceco-logo-v6"></script>
+    <script src="mullerianas-menu.js?v=20261201"></script><script src="histerectomias.js?v=histerectomias-20261110"></script><script src="prototipo.js?v=malformacoes-20261201"></script>
     <script src="orgaos-deformar.js?v=1"></script>
     <script src="orgaos-motor.js?v=ordem-lesoes-20261118"></script>
     <script src="ovarios-histerectomia.js?v=ordem-lesoes-20261118"></script><script src="orgaos-editor.js?v=ordem-lesoes-20261118"></script>
@@ -956,7 +1120,7 @@
     <script src="utero-coronal-editor.js?v=ordem-lesoes-20261118"></script>
     <script src="parede-abdominal.js?v=20261101-cor-lupa"></script>
     <script src="abdome-folha.js?v=20261104"></script>
-    <script src="istmocele.js?v=20261105"></script><script src="anastomoses-motores.js?v=20261124g"></script><script src="anastomoses-editor.js?v=20261124g"></script><script src="falha-peritoneal-proporcional.js?v=20261125-60"></script><script src="editor-manual.js?v=20261125-copiar"></script>
+    <script src="istmocele.js?v=20261105"></script><script src="anastomoses-motores.js?v=20261124g"></script><script src="anastomoses-editor.js?v=20261124g"></script><script src="falha-peritoneal-proporcional.js?v=20261125-60"></script><script src="editor-manual.js?v=malformacoes-20261201"></script>
     <script src="historico-manual.js?v=lgpd-modelos-20261118"></script>
     <script src="fusao-integracao.js?v=contador-20261031-1"></script>
   <script src="ordem-lesoes.js?v=ordem-lesoes-20261118"></script></body>
