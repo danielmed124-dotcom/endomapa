@@ -34,6 +34,9 @@
     });
   });
   let selecionada = null;
+  let alcasDiretas = null;
+  let alvoDasAlcas = null;
+  let observadorAlcas = null;
   let imagemCopiada = null;
   let quantidadeDeColagens = 0;
   let proximoId = 1;
@@ -154,6 +157,7 @@
   function definirBorracha(estado) {
     if (borrachaAtiva) borrachaAtiva.finalizarBorracha();
     borrachaAtiva = estado;
+    atualizarAlcasDiretas();
     canetas.forEach(item => {
       const ativa = item === estado;
       item.barra.querySelector('[data-borracha-alternar]').setAttribute('aria-pressed', String(ativa));
@@ -367,6 +371,7 @@
     if (estado) window.endomapaUteroCoronal?.desativar();
     if (canetaAtiva) finalizarTraco(canetaAtiva);
     canetaAtiva = estado;
+    atualizarAlcasDiretas();
     if (estado) controles.hidden = true;
     canetas.forEach(item => {
       const ativa = item === estado;
@@ -930,7 +935,11 @@
     mostrar(`${nome} adicionada. Arraste a imagem para posicioná-la.`);
     if(!restaurandoMontagem)requestAnimationFrame(()=>{
       if(selecionada!==lesao||!lesao.isConnected)return;
-      definirControlesRecolhidos(false);controles.hidden=false;
+      definirControlesRecolhidos(matchMedia('(max-width: 700px)').matches);controles.hidden=false;
+      if (matchMedia('(max-width: 700px)').matches) {
+        lesao.scrollIntoView({block:'center',behavior:'instant'});
+        return;
+      }
       const coluna=controles.closest('.documento-ajustes');
       if(coluna)coluna.scrollTop=0;
       controles.scrollTop=0;
@@ -984,12 +993,135 @@
     document.querySelector("[data-nome-lesao]").textContent = lesao.dataset.nome;
     window.endomapaParede?.mostrarDistancias(lesao.dataset.paredePar);
     atualizarValoresControles();
+    atualizarAlcasDiretas();
+  }
+
+  // As alças pertencem ao editor, não à imagem exportada.
+  function atualizarAlcasDiretas() {
+    const lesao = selecionada;
+    const area = lesao?.closest('[data-camada-editor]');
+    if (!area || area !== camada || !lesao.isConnected || !lesao.classList.contains('lesao-editavel--selecionada') || controles.hidden || canetaAtiva || borrachaAtiva ||
+        restaurandoMontagem || window.endomapaParede?.geometriaEmEdicao()) {
+      alcasDiretas?.remove();
+      observadorAlcas?.disconnect();
+      alvoDasAlcas = null;
+      return;
+    }
+    if (!alcasDiretas) {
+      alcasDiretas = document.createElement('div');
+      alcasDiretas.className = 'alcas-lesao';
+      for (const [tipo, icone, nome] of [
+        ['giro','↻','Girar lesão'],
+        ['tamanho','↘','Redimensionar lesão']
+      ]) {
+        const botao = document.createElement('button');
+        botao.type = 'button';
+        botao.dataset.ajusteDireto = tipo;
+        botao.setAttribute('aria-label', nome);
+        botao.title = nome;
+        botao.innerHTML = '<span aria-hidden="true">'+icone+'</span>';
+        botao.addEventListener('pointerdown', iniciarAjusteDireto);
+        botao.addEventListener('click', e => e.stopPropagation());
+        botao.addEventListener('keydown', e => {
+          if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key) || !selecionada) return;
+          if (exportacaoEmAndamento || window.endomapaHistoricoManual?.ocupado()) return;
+          e.preventDefault(); e.stopPropagation();
+          const sinal = ['ArrowRight','ArrowUp'].includes(e.key) ? 1 : -1;
+          aplicarAjusteDireto(selecionada,tipo,Number(selecionada.dataset[tipo])+sinal*(tipo==='giro'?5:Number(tamanho.step)));
+        });
+        alcasDiretas.append(botao);
+      }
+      observadorAlcas = new ResizeObserver(atualizarAlcasDiretas);
+      new MutationObserver(atualizarAlcasDiretas).observe(controles,{attributes:true,attributeFilter:['hidden']});
+    }
+    if (alcasDiretas.parentElement !== area) area.append(alcasDiretas);
+    if (alvoDasAlcas !== lesao) {
+      observadorAlcas.disconnect();
+      observadorAlcas.observe(lesao);
+      observadorAlcas.observe(area);
+      alvoDasAlcas = lesao;
+    }
+    if (!area.clientWidth || !area.clientHeight) return;
+    const x = area.clientWidth * Number(lesao.dataset.x)/100;
+    const y = area.clientHeight * Number(lesao.dataset.y)/100;
+    const a = Number(lesao.dataset.giro)*Math.PI/180;
+    const w = Math.max(22,lesao.offsetWidth*Number(lesao.dataset.tamanho)*Number(lesao.dataset.eixoX)/20000);
+    const h = Math.max(22,lesao.offsetHeight*Number(lesao.dataset.tamanho)*Number(lesao.dataset.eixoY)/20000);
+    const pos = (dx,dy) => [
+      limitar(x+dx*Math.cos(a)-dy*Math.sin(a),22,area.clientWidth-22),
+      limitar(y+dx*Math.sin(a)+dy*Math.cos(a),22,area.clientHeight-22)
+    ];
+    const rot = pos(0,-h-16);
+    let tam = pos(w+14,h+14);
+    if (Math.hypot(rot[0]-tam[0],rot[1]-tam[1])<44) {
+      const opcoes = [pos(-w-14,h+14),pos(w+14,-h-14),pos(-w-14,-h-14),pos(0,h+24)];
+      tam = opcoes.sort((b,c)=>Math.hypot(c[0]-rot[0],c[1]-rot[1])-Math.hypot(b[0]-rot[0],b[1]-rot[1]))[0];
+    }
+    [rot,tam].forEach(([px,py],i)=>{
+      const botao=alcasDiretas.children[i];
+      botao.style.left=px+'px'; botao.style.top=py+'px';
+    });
+  }
+
+  function aplicarAjusteDireto(lesao,tipo,valor) {
+    if (lesao !== selecionada || !lesao.isConnected) return;
+    if (tipo === 'giro') {
+      giro.value = String(Math.round(((valor+180)%360+360)%360-180));
+      lesao.dataset.giro = giro.value;
+    } else {
+      const min=Number(tamanho.min), passo=Number(tamanho.step);
+      tamanho.value=String(limitar(min+Math.round((valor-min)/passo)*passo,min,Number(tamanho.max)));
+      lesao.dataset.tamanho=tamanho.value;
+    }
+    atualizarVisual(lesao);
+    atualizarValoresControles();
+    atualizarRotuloDeMedidas(lesao);
+  }
+
+  function iniciarAjusteDireto(e) {
+    if (e.button!==0 || e.isPrimary===false || !selecionada || exportacaoEmAndamento ||
+        window.endomapaHistoricoManual?.ocupado()) return;
+    e.preventDefault(); e.stopPropagation();
+    const botao=e.currentTarget, lesao=selecionada, tipo=botao.dataset.ajusteDireto;
+    const area=lesao.closest('[data-camada-editor]');
+    const vetor = ev => {
+      const r=area.getBoundingClientRect();
+      return [ev.clientX-r.left-r.width*Number(lesao.dataset.x)/100,
+              ev.clientY-r.top-r.height*Number(lesao.dataset.y)/100];
+    };
+    const [dx,dy]=vetor(e);
+    let angulo=Math.atan2(dy,dx), valor=Number(lesao.dataset[tipo]);
+    const raio=Math.hypot(dx,dy);
+    const unidade=Math.max(0.01,Math.hypot(lesao.offsetWidth*Number(lesao.dataset.eixoX)/20000,lesao.offsetHeight*Number(lesao.dataset.eixoY)/20000));
+    if(e.pointerType==='mouse')botao.focus({preventScroll:true});
+    botao.setPointerCapture(e.pointerId);
+    const mover=ev=>{
+      if (ev.pointerId!==e.pointerId || selecionada!==lesao) return;
+      ev.preventDefault();ev.stopPropagation();
+      const [px,py]=vetor(ev);
+      if(tipo==='giro'){
+        if(Math.hypot(px,py)<4)return;
+        const proximo=Math.atan2(py,px);
+        valor+=Math.atan2(Math.sin(proximo-angulo),Math.cos(proximo-angulo))*180/Math.PI;
+        angulo=proximo;
+        aplicarAjusteDireto(lesao,tipo,valor);
+      }else aplicarAjusteDireto(lesao,tipo,valor+(Math.hypot(px,py)-raio)/unidade);
+    };
+    const terminar=ev=>{
+      if(ev.pointerId!==e.pointerId)return;
+      botao.removeEventListener('pointermove',mover);
+      for(const evt of ['pointerup','pointercancel','lostpointercapture'])botao.removeEventListener(evt,terminar);
+      if(botao.hasPointerCapture(e.pointerId))botao.releasePointerCapture(e.pointerId);
+    };
+    botao.addEventListener('pointermove',mover);
+    for(const evt of ['pointerup','pointercancel','lostpointercapture'])botao.addEventListener(evt,terminar);
   }
 
   function iniciarMovimento(evento) {
     const lesao = evento.currentTarget;
     const camadaDoMovimento = lesao.closest("[data-camada-editor]");
     selecionar(lesao);
+    if (matchMedia('(max-width: 700px)').matches) definirControlesRecolhidos(true);
     evento.preventDefault();
     lesao.focus({ preventScroll: true });
     lesao.setPointerCapture(evento.pointerId);
@@ -1188,6 +1320,7 @@
       if(lesao.dataset.nome==='Istmocele')atualizarVisual(lesao);
       atualizarRotuloDeMedidas(lesao);
     });
+    atualizarAlcasDiretas();
   }
 
   function limparMedida(valor) {
@@ -1215,6 +1348,7 @@
     lesao.style.setProperty("--escala-x-editor", Number(lesao.dataset.eixoX) / 100);
     lesao.style.setProperty("--escala-y-editor", Number(lesao.dataset.eixoY) / 100);
     if(lesao.dataset.nome==='Istmocele')window.endocartaIstmocele.atualizar(lesao);
+    if (lesao === selecionada) atualizarAlcasDiretas();
   }
 
   function atualizarValoresControles() {
@@ -1255,6 +1389,7 @@
     camada.replaceChildren();
     window.endocartaAtualizarLogoCoronal?.();
     selecionada = null;
+    atualizarAlcasDiretas();
     controles.hidden = true;
     selecoesPorVista.delete(vistaAtiva);
     mostrar(`Vista ${nomeDaVista(vistaAtiva)} limpa. Escolha uma lesão para começar novamente.`);
@@ -1266,7 +1401,7 @@
   });
   window.addEventListener('endomapa:selecionar-par-parede',evento=>{
     const alvo=Array.from(document.querySelectorAll('[data-camada-editor="parede-abdominal"] .lesao-editavel')).find(l=>l.dataset.paredePar===evento.detail);
-    if(alvo){selecionar(alvo);definirControlesRecolhidos(false);window.endomapaParede?.editarNoPainel(true);}
+    if(alvo){selecionar(alvo);definirControlesRecolhidos(false);window.endomapaParede?.editarNoPainel(true);atualizarAlcasDiretas();}
   });
 
   function mostrar(texto) { mensagem.textContent = texto; }
@@ -1516,7 +1651,7 @@
     aplicarVistasManuais(montagem.escolha); ativarVista(montagem.ativa);
     controles.hidden = !selecionada;
     mostrar('Montagem aberta. Você pode continuar editando.');
-    } finally {restaurandoMontagem=false; window.endocartaAtualizarLogoCoronal?.();}
+    } finally {restaurandoMontagem=false; atualizarAlcasDiretas(); window.endocartaAtualizarLogoCoronal?.();}
   }
 
   function vistaTemConteudo() {
