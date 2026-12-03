@@ -58,7 +58,7 @@ window.endomapaCriarOrgaos = async function(canvas, fontes, opcoes) {
   ctx.restore();
   ctx.drawImage(camadas[lado].frente,g.x,g.y);
  }
- await Promise.all(Object.entries({base:opcoes.base||'assets/mapa-base-coronal-aberto-visitante.png?v=vagina-final-20261202',fundo:'assets/mapas-especiais/bilateral-cor-v3/ooforectomia-bilateral-neutro.png?v=reto-20261019'}).map(async([k,url])=>{imagens[k]=await carregar(url)}));
+ await Promise.all(Object.entries({base:opcoes.base||'assets/mapa-base-coronal-aberto-visitante.png?v=vagina-final-20261202',fundo:'assets/mapas-especiais/bilateral-cor-v3/ooforectomia-bilateral-neutro.png?v=vagina-lote-20261202'}).map(async([k,url])=>{imagens[k]=await carregar(url)}));
  lados.forEach(prepararCamada);
  // Reutiliza a imagem aprovada; o recorte mantém corpo opaco e sombra adjacente.
  const ureteresProntos=carregar('assets/orgaos/ureteres-posicao-20261027.png').then(imagem=>{

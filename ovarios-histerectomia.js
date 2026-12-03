@@ -5,7 +5,7 @@ window.endocartaCriarOvariosHisterectomia=async function(canvas,fontes,opcoes){
  const novo=()=>Object.assign(document.createElement('canvas'),{width:W,height:H});
  const carregar=src=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error('Imagem não carregada: '+src));i.src=src});
  const total=opcoes.base.includes('/total-');
- const [base,fundo]=await Promise.all([carregar(opcoes.base),carregar('assets/histerectomias/'+(total?'total-ooforectomia-bilateral-v3.png':'parcial-ooforectomia-bilateral-v1.png'))]);
+ const [base,fundo]=await Promise.all([carregar(opcoes.base),carregar('assets/histerectomias/'+(total?'total-ooforectomia-bilateral-v3.png':'parcial-ooforectomia-bilateral-v1.png')+'?v=vagina-lote-20261202')]);
  const corrigida=await carregar('assets/ovarios-histerectomia/'+(total?'total':'parcial')+'-sombra-v2.png');
  const grupos={esquerdo:{x:0,y:0,cx:323,cy:715},direito:{x:0,y:0,cx:767,cy:721}};
  const caminhos={
