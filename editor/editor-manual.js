@@ -1,0 +1,2154 @@
+(function () {
+  "use strict";
+  const nomesMedidasIstmocele=['Comprimento','Profundidade','Espessura do miométrio residual','Espessura do miométrio adjacente','Distância da prega vesicovaginal'];
+  let camada = document.querySelector("[data-camada-editor]");
+  const controles = document.querySelector("[data-controles-lesao]");
+  const alternarControles = document.querySelector("[data-alternar-controles]");
+  const mensagem = document.querySelector("[data-mensagem-editor]");
+  const giro = document.querySelector("[data-controle-giro]");
+  const tamanho = document.querySelector("[data-controle-tamanho]");
+  const eixoX = document.querySelector("[data-controle-eixo-x]");
+  const eixoY = document.querySelector("[data-controle-eixo-y]");
+  const nomeNoMapa = document.querySelector("[data-controle-nome-lesao]");
+  const controleFigo = document.querySelector('[data-controle-figo]');
+  const campoFigo = document.querySelector('[data-campo-figo]');
+  controleFigo?.addEventListener('change', () => {
+    if (!selecionada || !ehLeiomioma(selecionada)) return;
+    selecionada.dataset.figo = controleFigo.value;
+    atualizarTodasAsLinhas();
+  });
+  const camposIntestinais=['distanciaBordaAnal','extensaoCircunferencial','profundidadeParietal'];
+  const profundidadesIntestinais=['','Serosa/subserosa','Muscular própria','Submucosa','Mucosa'];
+  function ehIntestinal(lesao){return /^Intestinal(?: coronal| sagital)?$/.test(lesao.dataset.nome||'');}
+  function numeroIntestinal(valor){return /^(?:\d+(?:[,.]\d*)?|[,.]\d+)$/.test(valor)&&Number.isFinite(Number(valor.replace(',','.')));}
+  document.querySelectorAll('[data-intestinal]').forEach(campo=>{
+    campo.addEventListener(campo.tagName==='SELECT'?'change':'input',()=>{
+      if(!selecionada||!ehIntestinal(selecionada))return;
+      const chave=campo.dataset.intestinal;
+      if(chave!=='profundidadeParietal'){
+        campo.value=limparMedida(campo.value);
+        if(chave==='extensaoCircunferencial'&&Number(campo.value.replace(',','.'))>100)campo.value='100';
+      }
+      selecionada.dataset[chave]=chave==='profundidadeParietal'?campo.value:(numeroIntestinal(campo.value)?campo.value:'');
+      atualizarRotuloDeMedidas(selecionada);
+    });
+  });
+  let selecionada = null;
+  let alcasDiretas = null;
+  let alvoDasAlcas = null;
+  let observadorAlcas = null;
+  let imagemCopiada = null;
+  let quantidadeDeColagens = 0;
+  let proximoId = 1;
+  let restaurandoMontagem = false;
+  let anotacoesOcultas = false;
+  let unidadeMedidas = 'cm';
+  let podeOcultarAnotacoes = false;
+  if (!camada || !controles) return;
+
+  const vistaFalha = "falha-peritoneal-sagital";
+  const ehVistaSagital = vista => vista === "sagital" || vista === vistaFalha;
+  const mapasManuais = Array.from(document.querySelectorAll("[data-mapa-editor]"));
+  // A ordem do documento também vale para navegação por teclado e leitura da tela.
+  const painelSagital = document.querySelector('[data-vista-manual="sagital"]');
+  if (painelSagital) painelSagital.parentElement.append(painelSagital);
+  // Identificação do Endocarta independente da assinatura e da clínica.
+  // Mesma composição proporcional na tela e nos arquivos de todas as vistas.
+  function desenharContatosEndomapa(canvas) {
+    const contexto = canvas.getContext("2d");
+    contexto.save();
+    const escala = canvas.width / 1086;
+    contexto.scale(escala, escala);
+    const altura = canvas.height / escala;
+    contexto.fillStyle = "rgba(161, 111, 32, 0.62)";
+    contexto.strokeStyle = contexto.fillStyle;
+    contexto.lineWidth = 1.4;
+    contexto.lineCap = 'round';
+    contexto.lineJoin = 'round';
+    contexto.font = '18px Arial, sans-serif';
+    contexto.textAlign = "left";
+    contexto.textBaseline = "alphabetic";
+    const xTexto = 1086 * 0.94 - contexto.measureText('endocarta.com.br').width;
+    const xIcone = xTexto - 28;
+    const linhas = [['instagram', '@endocarta', altura * 0.958], ['site', 'endocarta.com.br', altura * 0.98]];
+    linhas.forEach(([tipo, texto, y]) => {
+      contexto.save();
+      contexto.translate(xIcone, y - 15);
+      contexto.beginPath();
+      if (tipo === 'instagram') {
+        contexto.roundRect(0, 0, 18, 18, 5);
+        contexto.stroke();
+        contexto.beginPath(); contexto.arc(9, 9, 4.2, 0, Math.PI * 2); contexto.stroke();
+        contexto.beginPath(); contexto.arc(14, 4, 1.1, 0, Math.PI * 2); contexto.fill();
+      } else {
+        contexto.arc(9, 9, 9, 0, Math.PI * 2); contexto.stroke();
+        contexto.beginPath(); contexto.ellipse(9, 9, 4, 9, 0, 0, Math.PI * 2); contexto.stroke();
+        contexto.beginPath(); contexto.moveTo(0, 9); contexto.lineTo(18, 9); contexto.stroke();
+      }
+      contexto.restore();
+      contexto.fillText(texto, xTexto, y);
+    });
+    contexto.restore();
+  }
+  mapasManuais.forEach(mapa => {
+    const base = mapa.querySelector('[data-mapa-base]');
+    const contatos = document.createElement('canvas');
+    contatos.className = 'mapa-editor__assinatura';
+    contatos.dataset.contatosEndomapa = '';
+    contatos.setAttribute('role', 'img');
+    contatos.setAttribute('aria-label', 'Instagram: @endocarta. Site: endocarta.com.br');
+    (mapa.querySelector('[data-folha-abdome]') || mapa.querySelector('.mapa-editor__desenho')).append(contatos);
+    const atualizar = () => {
+      contatos.width = mapa.querySelector("[data-folha-abdome]") ? 1086 : base.naturalWidth || 1086;
+      contatos.height = mapa.querySelector("[data-folha-abdome]") ? 1448 : base.naturalHeight || 1448;
+      desenharContatosEndomapa(contatos);
+    };
+    base.addEventListener('load', atualizar);
+    atualizar();
+  });
+  const opcaoEscalaCinza = document.querySelector('[data-mapa-escala-cinza]');
+  const controleTransparenciaCinza = document.querySelector('[data-transparencia-cinza]');
+  const painelTransparenciaCinza = document.querySelector('[data-painel-transparencia-cinza]');
+  const valorTransparenciaCinza = document.querySelector('[data-valor-transparencia-cinza]');
+  const obterTransparenciaCinza = () => Number(controleTransparenciaCinza?.value || 0);
+  function atualizarEscalaCinza() {
+    const ativo = Boolean(opcaoEscalaCinza?.checked);
+    const transparencia = obterTransparenciaCinza();
+    mapasManuais.forEach(mapa => {
+      mapa.classList.toggle('mapa-editor--cinza', ativo);
+      mapa.style.setProperty('--transparencia-cinza', String(transparencia / 100));
+    });
+    if (painelTransparenciaCinza) painelTransparenciaCinza.hidden = false;
+    if (controleTransparenciaCinza) {
+      controleTransparenciaCinza.disabled = false;
+      controleTransparenciaCinza.setAttribute('aria-valuetext', `${transparencia}% de transparência`);
+    }
+    if (valorTransparenciaCinza) valorTransparenciaCinza.textContent = `${transparencia}%`;
+  }
+  opcaoEscalaCinza?.addEventListener('change', atualizarEscalaCinza);
+  controleTransparenciaCinza?.addEventListener('input', atualizarEscalaCinza);
+  atualizarEscalaCinza();
+  const selecoesPorVista = new Map();
+  let vistaAtiva = camada.dataset.camadaEditor || "coronal";
+  const canetas = new Map();
+  let canetaAtiva = null;
+  let borrachaAtiva = null;
+  mapasManuais.forEach(prepararCaneta);
+
+  function mascaraBorracha(dados, largura = 512, altura = 512) {
+    const tela = document.createElement('canvas');
+    tela.width = largura; tela.height = altura;
+    const ctx = tela.getContext('2d');
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, largura, altura);
+    ctx.globalCompositeOperation = 'destination-out';
+    JSON.parse(dados || '[]').forEach(([x, y, rx, ry]) => {
+      ctx.beginPath(); ctx.ellipse(x * largura, y * altura, rx * largura, ry * altura, 0, 0, Math.PI * 2); ctx.fill();
+    });
+    return tela;
+  }
+
+  function atualizarRecorte(lesao) {
+    const img = lesao.querySelector('img');
+    const mascara = lesao.dataset.apagamentos ? `url("${mascaraBorracha(lesao.dataset.apagamentos).toDataURL()}")` : '';
+    img.style.maskImage = mascara; img.style.webkitMaskImage = mascara;
+    img.style.maskSize = img.style.webkitMaskSize = '100% 100%';
+  }
+
+  function definirBorracha(estado) {
+    if (borrachaAtiva) borrachaAtiva.finalizarBorracha();
+    borrachaAtiva = estado;
+    atualizarAlcasDiretas();
+    canetas.forEach(item => {
+      const ativa = item === estado;
+      item.barra.querySelector('[data-borracha-alternar]').setAttribute('aria-pressed', String(ativa));
+      item.barra.querySelector('[data-borracha-alternar]').setAttribute('aria-expanded', String(ativa));
+      item.barra.querySelector('[data-borracha-opcoes]').hidden = !ativa;
+      item.tela.classList.toggle('mapa-editor__caneta--ativa', ativa || item === canetaAtiva);
+      item.tela.classList.toggle('mapa-editor__borracha--ativa', ativa);
+      if (!ativa) item.cursorBorracha.hidden = true;
+    });
+  }
+
+  function prepararBorracha(estado, mapa) {
+    const { barra, tela } = estado;
+    const cursor = document.createElement('span');
+    cursor.className = 'mapa-editor__cursor-borracha';
+    cursor.setAttribute('aria-hidden', 'true');
+    cursor.hidden = true;
+    tela.after(cursor);
+    estado.cursorBorracha = cursor;
+    let gesto = null;
+    const historico = [];
+    const desfazer = barra.querySelector('[data-borracha-desfazer]');
+    estado.limparBorracha = () => { estado.finalizarBorracha(); historico.length = 0; desfazer.disabled = true; };
+    const tamanho = barra.querySelector('[data-borracha-tamanho]');
+    const dimensionarCursor = () => {
+      cursor.style.width = `${Number(tamanho.value) * 100 / 1086}%`;
+      cursor.style.height = `${Number(tamanho.value) * 100 / 1448}%`;
+    };
+    dimensionarCursor();
+    tamanho.addEventListener('input', () => { barra.querySelector('[data-borracha-valor]').textContent = tamanho.value; dimensionarCursor(); });
+    const moverCursor = evento => {
+      if (borrachaAtiva !== estado || evento.isPrimary === false) return;
+      const area = tela.getBoundingClientRect();
+      const x = (evento.clientX - area.left) / area.width;
+      const y = (evento.clientY - area.top) / area.height;
+      cursor.style.left = `${x * 100}%`; cursor.style.top = `${y * 100}%`;
+      cursor.hidden = x < 0 || x > 1 || y < 0 || y > 1;
+    };
+    ['pointerenter', 'pointermove', 'pointerdown'].forEach(tipo => tela.addEventListener(tipo, moverCursor));
+    ['pointerleave', 'pointercancel'].forEach(tipo => tela.addEventListener(tipo, () => { cursor.hidden = true; }));
+    tela.addEventListener('pointerup', evento => { if (evento.pointerType !== 'mouse') cursor.hidden = true; });
+    barra.querySelector('[data-borracha-alternar]').addEventListener('click', () => {
+      const ligar = borrachaAtiva !== estado;
+      ativarVista(mapa.dataset.mapaEditor);
+      definirCaneta(null);
+      if (ligar) {
+        window.endomapaTubas?.desativar(); orgaosDaVista(vistaAtiva)?.desativar();
+        window.endomapaUtero?.desativar(); window.endomapaUteroCoronal?.desativar();
+        controles.hidden = true; definirBorracha(estado);
+      }
+    });
+    estado.finalizarBorracha = () => {
+      if (!gesto) return;
+      const anterior = gesto; gesto = null;
+      if (anterior.antes.size) { historico.push(anterior.antes); if (historico.length > 30) historico.shift(); }
+      desfazer.disabled = !historico.length;
+      if (tela.hasPointerCapture(anterior.id)) tela.releasePointerCapture(anterior.id);
+    };
+    desfazer.addEventListener('click', () => {
+      estado.finalizarBorracha();
+      historico.pop()?.forEach((dados, lesao) => {
+        if (!lesao.isConnected) return;
+        if (dados === undefined) delete lesao.dataset.apagamentos; else lesao.dataset.apagamentos = dados;
+        atualizarRecorte(lesao);
+      });
+      desfazer.disabled = !historico.length;
+    });
+    const apagar = evento => {
+      const area = tela.getBoundingClientRect();
+      const p = [(evento.clientX - area.left) * 1086 / area.width, (evento.clientY - area.top) * 1448 / area.height];
+      const inicio = gesto.ultimo || p, raio = Number(tamanho.value) / 2;
+      const passos = Math.max(1, Math.ceil(Math.hypot(p[0]-inicio[0], p[1]-inicio[1]) / Math.max(1, raio / 2)));
+      mapa.querySelectorAll('.lesao-editavel').forEach(lesao => {
+        const g = geometriaDaLesao(lesao, 1086, 1448);
+        const pontos = JSON.parse(lesao.dataset.apagamentos || '[]');
+        let mudou = false;
+        for (let i = 1; i <= passos; i++) {
+          const dx = inicio[0] + (p[0]-inicio[0])*i/passos - g.x, dy = inicio[1] + (p[1]-inicio[1])*i/passos - g.y;
+          const x = (dx*Math.cos(g.giro)+dy*Math.sin(g.giro))/g.largura + 0.5;
+          const y = (-dx*Math.sin(g.giro)+dy*Math.cos(g.giro))/g.altura + 0.5;
+          const rx = raio/g.largura, ry = raio/g.altura;
+          if (x+rx < 0 || x-rx > 1 || y+ry < 0 || y-ry > 1) continue;
+          if (!gesto.antes.has(lesao)) gesto.antes.set(lesao, lesao.dataset.apagamentos);
+          pontos.push([x,y,rx,ry]); mudou = true;
+        }
+        if (mudou) { lesao.dataset.apagamentos = JSON.stringify(pontos); atualizarRecorte(lesao); }
+      });
+      gesto.ultimo = p;
+    };
+    tela.addEventListener('pointerdown', e => {
+      if (borrachaAtiva !== estado || gesto || e.button !== 0 || e.isPrimary === false) return;
+      e.preventDefault(); gesto = { id: e.pointerId, antes: new Map() };
+      tela.setPointerCapture(e.pointerId); apagar(e);
+    });
+    tela.addEventListener('pointermove', e => { if (gesto?.id === e.pointerId) { e.preventDefault(); apagar(e); } });
+    tela.addEventListener('pointerup', e => { if (gesto?.id === e.pointerId) { apagar(e); estado.finalizarBorracha(); } });
+    ['pointercancel', 'lostpointercapture'].forEach(tipo => tela.addEventListener(tipo, e => { if (gesto?.id === e.pointerId) estado.finalizarBorracha(); }));
+  }
+
+  function prepararCaneta(mapa) {
+    const barra = document.createElement("div");
+    barra.className = "caneta-manual";
+    barra.setAttribute("aria-label", "Desenho à mão livre");
+    const idOpcoes = `caneta-opcoes-${mapa.dataset.mapaEditor}`;
+    const cores = [["#9b2424", "Vermelho"], ["#202020", "Preto"], ["#1956ad", "Azul"], ["#23864b", "Verde"], ["#e29318", "Laranja"], ["#e2c52c", "Amarelo"], ["#873db0", "Roxo"], ["#dc518d", "Rosa"], ["#785039", "Marrom"], ["#ffffff", "Branco"]];
+    barra.innerHTML = `<div class="caneta-manual__acoes">
+      <button type="button" class="botao botao--secundario" data-caneta-alternar aria-pressed="false" aria-expanded="false" aria-controls="${idOpcoes}">Caneta</button>
+      <button type="button" class="botao botao--secundario" data-borracha-alternar aria-pressed="false" aria-expanded="false" aria-controls="${idOpcoes}-borracha">Borracha</button>
+      <button type="button" class="botao botao--secundario" data-caneta-desfazer disabled>Desfazer último traço</button>
+      <button type="button" class="botao botao--secundario" data-caneta-limpar disabled>Apagar traços</button></div>
+      <div class="caneta-manual__opcoes" id="${idOpcoes}" data-caneta-opcoes hidden>
+        <fieldset class="caneta-manual__cores"><legend>Cor</legend>
+          ${cores.map(([cor, nome], indice) => `<label class="caneta-manual__cor" title="${nome}" style="--cor-caneta: ${cor}"><input type="radio" name="cor-${idOpcoes}" value="${cor}" aria-label="${nome}" data-caneta-paleta ${indice === 0 ? "checked" : ""} /><span aria-hidden="true"></span></label>`).join("")}
+        </fieldset>
+        <label class="caneta-manual__personalizada">Outra cor <input type="color" value="#9b2424" data-caneta-cor aria-label="Escolher outra cor da caneta" /></label>
+        <label class="caneta-manual__espessura">Espessura <output data-caneta-valor>6</output>
+          <input type="range" min="1" max="30" step="1" value="6" data-caneta-espessura aria-label="Espessura da caneta" />
+        </label>
+        <div class="caneta-manual__previa" aria-label="Prévia da cor e espessura"><span data-caneta-previa></span></div>
+        <p data-caneta-aviso role="status">Toque em Caneta novamente para voltar a mover lesões.</p>
+      </div><div class="caneta-manual__opcoes" id="${idOpcoes}-borracha" data-borracha-opcoes hidden>
+        <label class="caneta-manual__espessura">Tamanho da borracha <output data-borracha-valor>30</output><input type="range" min="5" max="100" value="30" data-borracha-tamanho aria-label="Tamanho da borracha" /></label>
+        <button type="button" class="botao botao--secundario" data-borracha-desfazer disabled>Desfazer última apagada</button>
+        <p>Passe sobre as lesões para apagar partes. Toque em Borracha novamente para voltar a mover lesões.</p>
+      </div>`;
+    const corAtual = barra.querySelector("[data-caneta-cor]");
+    const espessuraAtual = barra.querySelector("[data-caneta-espessura]");
+    const atualizarPrevia = () => {
+      barra.querySelector("[data-caneta-valor]").textContent = espessuraAtual.value;
+      const previa = barra.querySelector("[data-caneta-previa]");
+      previa.style.backgroundColor = corAtual.value;
+      previa.style.height = `${espessuraAtual.value}px`;
+      barra.querySelectorAll("[data-caneta-paleta]").forEach(campo => { campo.checked = campo.value === corAtual.value; });
+    };
+    barra.querySelectorAll("[data-caneta-paleta]").forEach(campo => campo.addEventListener("change", () => {
+      corAtual.value = campo.value; atualizarPrevia();
+    }));
+    corAtual.addEventListener("input", atualizarPrevia);
+    espessuraAtual.addEventListener("input", atualizarPrevia);
+    atualizarPrevia();
+    const editarParede = mapa.dataset.mapaEditor === 'parede-abdominal'
+      ? document.querySelector('[data-editar-vista="parede-abdominal"]') : null;
+    (editarParede || mapa).before(barra);
+    const tela = document.createElement("canvas");
+    tela.className = "mapa-editor__caneta";
+    tela.dataset.canetaTela = mapa.dataset.mapaEditor;
+    tela.width = 1086;
+    tela.height = 1448;
+    tela.setAttribute("aria-label", "Desenhos à mão livre no mapa");
+    mapa.querySelector(".mapa-editor__desenho").append(tela);
+    const estado = { tela, barra, tracos: [], corrente: null, ponteiro: null };
+    canetas.set(mapa.dataset.mapaEditor, estado);
+    const atualizar = () => {
+      barra.querySelector("[data-caneta-desfazer]").disabled = !estado.tracos.length;
+      barra.querySelector("[data-caneta-limpar]").disabled = !estado.tracos.length;
+    };
+    estado.atualizar = atualizar;
+    prepararBorracha(estado, mapa);
+    barra.querySelector("[data-caneta-alternar]").addEventListener("click", () => {
+      ativarVista(mapa.dataset.mapaEditor);
+      definirCaneta(canetaAtiva === estado ? null : estado);
+    });
+    barra.querySelector("[data-caneta-desfazer]").addEventListener("click", () => {
+      finalizarTraco(estado);
+      estado.tracos.pop(); redesenharCaneta(estado); atualizar();
+    });
+    barra.querySelector("[data-caneta-limpar]").addEventListener("click", () => {
+      finalizarTraco(estado);
+      estado.tracos.length = 0; redesenharCaneta(estado); atualizar();
+    });
+    const ponto = evento => {
+      const area = tela.getBoundingClientRect();
+      return [limitar((evento.clientX - area.left) / area.width, 0, 1), limitar((evento.clientY - area.top) / area.height, 0, 1)];
+    };
+    tela.addEventListener("pointerdown", evento => {
+      if (canetaAtiva !== estado || estado.corrente || evento.button !== 0 || evento.isPrimary === false) return;
+      evento.preventDefault();
+      estado.ponteiro = evento.pointerId;
+      estado.corrente = { cor: barra.querySelector("[data-caneta-cor]").value, largura: Number(barra.querySelector("[data-caneta-espessura]").value), pontos: [ponto(evento)] };
+      estado.tracos.push(estado.corrente);
+      tela.setPointerCapture(evento.pointerId);
+      redesenharCaneta(estado); atualizar();
+    });
+    tela.addEventListener("pointermove", evento => {
+      if (!estado.corrente || estado.ponteiro !== evento.pointerId) return;
+      evento.preventDefault();
+      estado.corrente.pontos.push(ponto(evento));
+      redesenharCaneta(estado);
+    });
+    tela.addEventListener("pointerup", evento => {
+      if (estado.ponteiro !== evento.pointerId) return;
+      estado.corrente.pontos.push(ponto(evento));
+      redesenharCaneta(estado); finalizarTraco(estado);
+    });
+    ["pointercancel", "lostpointercapture"].forEach(tipo => tela.addEventListener(tipo, evento => {
+      if (estado.ponteiro === evento.pointerId) finalizarTraco(estado);
+    }));
+  }
+
+  function finalizarTraco(estado) {
+    const ponteiro = estado.ponteiro;
+    estado.corrente = null; estado.ponteiro = null;
+    if (ponteiro !== null && estado.tela.hasPointerCapture(ponteiro)) estado.tela.releasePointerCapture(ponteiro);
+  }
+
+  function definirCaneta(estado) {
+    definirBorracha(null);
+    if (estado) window.endomapaTubas?.desativar();
+    if (estado) orgaosDaVista(vistaAtiva)?.desativar();
+    if (estado) window.endomapaUtero?.desativar();
+    if (estado) window.endomapaUteroCoronal?.desativar();
+    if (canetaAtiva) finalizarTraco(canetaAtiva);
+    canetaAtiva = estado;
+    atualizarAlcasDiretas();
+    if (estado) controles.hidden = true;
+    canetas.forEach(item => {
+      const ativa = item === estado;
+      item.tela.classList.toggle("mapa-editor__caneta--ativa", ativa);
+      item.barra.querySelector("[data-caneta-alternar]").setAttribute("aria-pressed", String(ativa));
+      item.barra.querySelector("[data-caneta-alternar]").setAttribute("aria-expanded", String(ativa));
+      item.barra.querySelector("[data-caneta-opcoes]").hidden = !ativa;
+    });
+  }
+
+  function redesenharCaneta(estado) {
+    const ctx = estado.tela.getContext("2d");
+    const { width: w, height: h } = estado.tela;
+    ctx.clearRect(0, 0, w, h);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    estado.tracos.forEach(traco => {
+      ctx.strokeStyle = traco.cor; ctx.fillStyle = traco.cor; ctx.lineWidth = traco.largura;
+      const primeiro = traco.pontos[0];
+      ctx.beginPath(); ctx.arc(primeiro[0] * w, primeiro[1] * h, traco.largura / 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(primeiro[0] * w, primeiro[1] * h);
+      traco.pontos.slice(1).forEach(p => ctx.lineTo(p[0] * w, p[1] * h)); ctx.stroke();
+    });
+  }
+
+  function fotografarCaneta(camadaDaCaptura = camada) {
+    const estado = canetas.get(camadaDaCaptura.dataset.camadaEditor);
+    if (!estado?.tracos.length) return null;
+    const copia = document.createElement("canvas");
+    copia.width = estado.tela.width; copia.height = estado.tela.height;
+    copia.getContext("2d").drawImage(estado.tela, 0, 0);
+    return copia;
+  }
+
+  alternarControles?.addEventListener("click", function () {
+    definirControlesRecolhidos(!controles.classList.contains("controles-lesao--recolhido"));
+  });
+
+  function definirControlesRecolhidos(recolhido) {
+    if (!alternarControles) return;
+    controles.classList.toggle("controles-lesao--recolhido", recolhido);
+    alternarControles.setAttribute("aria-expanded", String(!recolhido));
+    alternarControles.textContent = recolhido ? "Mostrar ajustes" : "Recolher";
+  }
+
+  const sompEsquerdo = document.querySelector('[data-modelo][data-nome="SOMP esquerdo"]');
+  const sompDireito = document.querySelector('[data-modelo][data-nome="SOMP direito"]');
+  if (sompEsquerdo && sompDireito) {
+    const parSomp = document.createElement('div');
+    parSomp.className = 'modelos-somp';
+    parSomp.setAttribute('role', 'group');
+    parSomp.setAttribute('aria-label', 'SOMP: lados correspondentes ao mapa');
+    sompDireito.before(parSomp);
+    parSomp.append(sompEsquerdo, sompDireito);
+  }
+
+  document.querySelectorAll("[data-modelo]").forEach(function (botao) {
+    const ovariano = /^(Folículo|Cisto|Endometrioma|Corpo Lúteo|Cisto hemorrágico|Teratoma)$/.test(botao.dataset.nome);
+    const bilateral = ovariano || ['Ligamento uterossacro','Ligamento redondo'].includes(botao.dataset.nome);
+    let lado, quantidade;
+    if (bilateral) {
+      const grupo = document.createElement('div');
+      grupo.className = 'modelo-insercao';
+      grupo.setAttribute('role', 'group');
+      grupo.setAttribute('aria-label', `Inserir ${botao.dataset.nome}`);
+      botao.before(grupo);
+      grupo.append(botao);
+      const opcoes = document.createElement('div');
+      opcoes.className = 'modelo-insercao__opcoes';
+      opcoes.innerHTML = '<label>Lado <select data-lado-insercao><option value="direito">Direito</option><option value="esquerdo">Esquerdo</option></select></label>';
+      if (botao.dataset.nome === 'Folículo') opcoes.innerHTML += `<label>Quantidade <select data-quantidade-foliculos>${Array.from({length:19}, (_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')}</select></label>`;
+      grupo.append(opcoes);
+      lado = opcoes.querySelector('select');
+      lado.setAttribute('aria-label', `Lado: ${botao.dataset.nome}`);
+      quantidade = opcoes.querySelector('[data-quantidade-foliculos]');
+      const inserir = document.createElement('button');
+      inserir.type = 'button';
+      inserir.className = 'modelo-insercao__inserir';
+      inserir.textContent = 'Inserir';
+      inserir.setAttribute('aria-label', `Inserir ${botao.dataset.nome} com as opções escolhidas`);
+      inserir.addEventListener('click', () => botao.click());
+      grupo.append(inserir);
+    }
+    botao.addEventListener("click", function () {
+      if(botao.dataset.nome==='Istmocele' && !ehVistaSagital(vistaAtiva)){
+        const escolha=document.querySelector('input[name="vistas-editor"][value="sagital"]');escolha.checked=true;escolha.dispatchEvent(new Event('change',{bubbles:true}));ativarVista('sagital');
+      }
+      if (botao.dataset.corteAdenomiose && botao.dataset.corteAdenomiose !== (ehVistaSagital(vistaAtiva)?"sagital":vistaAtiva)) {
+        mostrar(`Escolha a vista ${botao.dataset.corteAdenomiose} para inserir esta lesão.`);
+        return;
+      }
+      if (botao.hasAttribute('data-inserir-ceco')) {
+        ativarVista('coronal');
+        const existente = camada.querySelector('[data-nome="Ceco, apêndice e íleo terminal"]');
+        if (existente) { selecionar(existente); return; }
+      }
+      const ladoAtual = lado?.value;
+      if (ovariano && (window.endocartaHisterectomias.semOvario(vistaAtiva, ladoAtual) || vistaAtiva === 'ooforectomia-bilateral' || vistaAtiva === `ooforectomia-${ladoAtual === 'direito' ? 'direita' : 'esquerda'}`)) {
+        mostrar('Este ovário foi retirado no mapa escolhido. Escolha o outro lado ou outro mapa.');
+        return;
+      }
+      const total = quantidade ? limitar(Number(quantidade.value) || 1, 1, 19) : 1;
+      for (let indice = 0; indice < total; indice++) {
+      const posicaoInicial = posicaoDeInsercao(botao.dataset.nome, ladoAtual, indice, total) || (botao.dataset.vistaInicial === vistaAtiva
+        ? { x: botao.dataset.xInicial, y: botao.dataset.yInicial }
+        : null);
+      adicionarLesao(ehVistaSagital(vistaAtiva) && botao.dataset.modeloSagital || botao.dataset.modelo, botao.dataset.nome, ehVistaSagital(vistaAtiva) && botao.dataset.proporcaoSagital || botao.dataset.proporcao, botao.dataset.semRecorte, botao.dataset.tamanhoInicial, botao.dataset.giroInicial, ehVistaSagital(vistaAtiva) && botao.dataset.modeloSagital ? '5' : botao.dataset.tamanhoMinimo, posicaoInicial);
+      }
+      if (total > 1) mostrar(`${total} folículos inseridos no ovário ${ladoAtual}. Você pode ajustar cada um separadamente.`);
+    });
+  });
+
+  function posicaoDeInsercao(nome, lado, indice, total) {
+    if (nome === 'Ceco, apêndice e íleo terminal') return { x:78.7, y:25, tamanho:195, nomeNoMapa:'', orgao:'', eixoX:100, eixoY:100 };
+
+    if(nome==='Istmocele')return {x:'56.93',y:'39.53',tamanho:'100',giro:'-49',eixoX:'84',eixoY:'154',medidaX:'50',medidaY:'5',medida4:'',medida5:''};
+    if (nome === 'Retrocervical' && vistaAtiva === 'coronal') return {"x":"50.8","y":"52.1","giro":"31","tamanho":"30","medidaX":"62","medidaY":"58.5","nomeNoMapa":"Retrocervical"};
+    if (nome === 'Ligamento redondo') {
+      // Segue os lados indicados no mapa, como ovários e ligamentos uterossacros.
+      const posicoes={"direito":{"x":68.9,"y":30.6,"giro":-140,"tamanho":65,"medidaX":72,"medidaY":23.2},"esquerdo":{"x":34,"y":30.6,"giro":-136,"tamanho":65,"medidaX":31.8,"medidaY":22.4}};
+      return { ...(vistaAtiva === 'coronal' ? posicoes[lado] : {}), nomeNoMapa: 'Ligamento redondo ' + lado };
+    }
+    if (nome === 'Intestinal coronal' && vistaAtiva === 'coronal') return {"nome":"Intestinal coronal","nomeNoMapa":"Intestinal","proporcao":"1.6683831101956745","semRecorte":"true","x":"39.9","y":"63.0","giro":"0","tamanho":"160","tamanhoMinimo":"5","eixoX":"100","eixoY":"100","medida1":"","medida2":"","medida3":"","medidaX":"18","medidaY":"77"};
+    if (nome === 'Intestinal sagital' && ehVistaSagital(vistaAtiva)) return {"nome":"Intestinal sagital","nomeNoMapa":"Intestinal","proporcao":"1.6683831101956745","semRecorte":"true","x":"73.3","y":"39.8","giro":"-75","tamanho":"130","tamanhoMinimo":"5","eixoX":"100","eixoY":"100","medida1":"","medida2":"","medida3":"","medidaX":"82","medidaY":"52"};
+
+    if (vistaAtiva === 'parede-abdominal') return null;
+    const sagital = ehVistaSagital(vistaAtiva);
+    const ovariano = /^(Folículo|Cisto|Endometrioma|Corpo Lúteo|Cisto hemorrágico|Teratoma)$/.test(nome);
+    const cavidade = /^(Pólipo|DIU|Leiomioma 4\b|Leiomioma endocavitário)/.test(nome);
+    let ponto;
+    if (ovariano) {
+      ponto = sagital ? [45, 26.5] : vistaAtiva === 'kissing-ovaries' ? [lado === 'direito' ? 57 : 44, 51] : [lado === 'direito' ? 70.5 : 30, lado === 'direito' ? 50 : 49];
+      if (orgaosDaVista(vistaAtiva)) {
+        const deslocamento = orgaosDaVista(vistaAtiva)?.estado()[lado];
+        if (deslocamento) ponto = [ponto[0] + deslocamento.x * 100 / 1086, ponto[1] + deslocamento.y * 100 / 1448];
+      }
+    } else if (nome === 'Ligamento uterossacro') ponto = sagital ? [70, 47] : [lado === 'direito' ? 59 : 42.5, lado === 'direito' ? 52 : 51.5];
+    else if (nome === 'Intestinal') ponto = sagital ? [81, 43] : [46, 68];
+    else if (cavidade) ponto = sagital ? [54, 37] : [50.5, nome.startsWith('DIU') ? 39 : 36.5];
+    else if (/^Adenomiose (difusa|discreta) (sagital|coronal)$/.test(nome)) ponto = sagital ? [52.7, 36.5] : [50.8, 37];
+    else if (/^(Adenomiose|Leiomioma)/.test(nome)) ponto = sagital ? [51, 32] : [43.5, 36.5];
+    if (!ponto) return null;
+    const dados = { x: ponto[0], y: ponto[1], medidaX: ponto[0] < 50 ? 18 : 82, medidaY: ponto[1] + 9 };
+    if (/^Adenomiose (difusa|discreta) (sagital|coronal)$/.test(nome)) {
+      dados.nomeNoMapa = nome.replace(/ (sagital|coronal)$/, '');
+      if (nome === 'Adenomiose difusa sagital') {
+        dados.x = 52.1;
+        dados.y = 36.6;
+        dados.eixoX = 96;
+        dados.eixoY = 100;
+      }
+      if (nome.includes('discreta')) {
+        dados.x = sagital ? 52.2 : 51.56;
+        dados.y = sagital ? 35.42 : 36.08;
+        dados.tamanho = sagital ? 166.3 : 170;
+        dados.eixoX = dados.eixoY = 100;
+      }
+      if (sagital) dados.giro = uteroDaVista(vistaAtiva)?.estado().angulo || 0;
+    }
+    if (nome === 'Ligamento uterossacro') {
+      dados.nomeNoMapa = `Ligamento uterossacro ${lado}`;
+      if (!sagital) {
+        dados.giro = lado === 'direito' ? 90 : 0;
+        dados.medidaX = lado === 'direito' ? 62.5 : 39.5;
+        dados.medidaY = 63.5;
+      }
+    }
+    if (ovariano && orgaosDaVista(vistaAtiva)) dados.orgao = lado;
+    if (nome === 'Folículo' && total > 1) {
+      // Distribuição determinística em uma elipse, com diâmetros variados.
+      const raio = Math.sqrt((indice + 0.5) / total), angulo = indice * 2.399963229728653;
+      dados.x += Math.cos(angulo) * raio * (sagital ? 2.2 : 3.8);
+      dados.y += Math.sin(angulo) * raio * (sagital ? 1.5 : 4);
+      dados.tamanho = (sagital ? 7 : 11) + (indice * 7 % 9);
+    }
+    if (sagital && (cavidade || /^(Adenomiose|Leiomioma)/.test(nome))) {
+      if (nome.startsWith('DIU')) {
+        dados.x = 53;
+        dados.y = 36.5;
+        const motor=uteroDaVista(vistaAtiva);
+        dados.giro = motor?.orientar(dados.x*1087/100,dados.y*1447/100,-58,0,motor.estado().angulo) ?? -58;
+        dados.tamanho = 65;
+      }
+      const p = uteroDaVista(vistaAtiva)?.posicao(dados.x * 1087 / 100, dados.y * 1447 / 100);
+      if (p) { dados.x = p.x * 100 / 1087; dados.y = p.y * 100 / 1447; }
+    }
+    return dados;
+  }
+  giro.addEventListener("input", aplicarControles);
+  tamanho.addEventListener("input", aplicarControles);
+  eixoX.addEventListener("input", aplicarControles);
+  eixoY.addEventListener("input", aplicarControles);
+  nomeNoMapa.addEventListener("input", function () {
+    if (!selecionada) return;
+    const anterior = (selecionada.dataset.nomeNoMapa || '').trim().toLocaleLowerCase('pt-BR');
+    const novoNome = normalizarNomeLesao(nomeNoMapa.value);
+    if (ehFoliculo(selecionada) && anterior) {
+      selecionada.closest('[data-camada-editor]').querySelectorAll('.lesao-editavel').forEach(item => {
+        if (ehFoliculo(item) && (item.dataset.nomeNoMapa || '').trim().toLocaleLowerCase('pt-BR') === anterior) item.dataset.nomeNoMapa = novoNome;
+      });
+    }
+    selecionada.dataset.nomeNoMapa = novoNome;
+    atualizarTodasAsLinhas();
+  });
+  document.querySelectorAll("[data-medida]").forEach(function (campo) {
+    campo.addEventListener("input", aplicarMedidas);
+  });
+  document.querySelectorAll("[data-girar]").forEach(function (botao) {
+    botao.addEventListener("click", function () {
+      alterarGiro(Number(botao.dataset.girar));
+    });
+  });
+  document.querySelectorAll("[data-redimensionar]").forEach(function (botao) {
+    botao.addEventListener("click", function () {
+      alterarTamanho(Number(botao.dataset.redimensionar));
+    });
+  });
+  document.querySelector("[data-remover-lesao]").addEventListener("click", removerSelecionada);
+  document.querySelector('[data-trazer-lesao-frente]')?.addEventListener('click', () => {
+    if (!selecionada || exportacaoEmAndamento || window.endomapaHistoricoManual?.ocupado()) return;
+    // A ordem dos elementos é também a ordem capturada, salva e exportada.
+    const atras = selecionada.dataset.ordemCamada === 'frente';
+    selecionada.dataset.ordemCamada = atras ? 'tras' : 'frente';
+    if (atras) selecionada.parentElement.prepend(selecionada);
+    else selecionada.parentElement.append(selecionada);
+    atualizarBotaoOrdem();
+  });
+  document.querySelector("[data-limpar-mapa]").addEventListener("click", limparMapa);
+  const botaoBaixar = document.querySelector("[data-baixar-mapa-manual]");
+  const botaoCopiar = document.querySelector('[data-copiar-mapa-manual]');
+  const botaoJpeg = document.querySelector('[data-baixar-jpeg-manual]');
+  const botaoPdf = document.querySelector("[data-baixar-pdf-manual]");
+  const exportarDivulgacao = document.querySelector("[data-exportar-divulgacao]");
+  const estadoMapa = document.querySelector("[data-estado-mapa-manual]");
+  let exportacaoEmAndamento = false;
+  let podeExportarDivulgacao = false;
+  const documento = window.endomapaCriarDocumento?.(mapasManuais, vista => { ativarVista(vista); definirCaneta(null); });
+  function atualizarPermissaoDivulgacao(perfil) {
+    podeExportarDivulgacao = perfil?.pode_exportar_divulgacao === true;
+    document.querySelectorAll('[data-opcao-divulgacao]').forEach(item => { item.hidden = !podeExportarDivulgacao; });
+    if (!podeExportarDivulgacao && exportarDivulgacao) exportarDivulgacao.checked = false;
+  }
+  atualizarPermissaoDivulgacao(window.endomapaMedico);
+  function atualizarUnidadeMedidas(perfil) {
+    unidadeMedidas = perfil?.unidade_medidas === 'mm' ? 'mm' : 'cm';
+    const legenda = document.querySelector('.medidas-editor legend');
+    if (legenda) legenda.textContent = unidadeMedidas === 'mm' ? 'Medidas em milímetros' : 'Medidas em centímetros';
+    document.querySelectorAll('[data-medida]').forEach(campo => {
+      const exemplos = unidadeMedidas === 'mm' ? ['10', '3', '5'] : ['1,0', '0,3', '0,5'];
+      campo.placeholder = `Ex.: ${exemplos[(Number(campo.dataset.medida) - 1) % exemplos.length]}`;
+    });
+    if (selecionada) selecionar(selecionada);
+    document.querySelectorAll('[data-camada-editor] .lesao-editavel').forEach(atualizarRotuloDeMedidas);
+  }
+  atualizarUnidadeMedidas(window.endomapaMedico);
+  function atualizarFonteLesoes(perfil) {
+    const acrescimo = perfil?.acrescimo_fonte_lesoes_pt === 2 ? '2pt' : '0pt';
+    document.body.style.setProperty('--acrescimo-fonte-lesoes', acrescimo);
+    atualizarTodasAsLinhas();
+  }
+  atualizarFonteLesoes(window.endomapaMedico);
+  window.addEventListener('endomapa:perfil-carregado', evento => atualizarFonteLesoes(evento.detail));
+  window.addEventListener('endomapa:perfil-carregado', evento => atualizarUnidadeMedidas(evento.detail));
+  window.addEventListener('endomapa:perfil-carregado', evento => atualizarPermissaoDivulgacao(evento.detail));
+  const botaoAnotacoes = document.querySelector('[data-alternar-anotacoes]');
+  function atualizarBotaoAnotacoes() {
+    if (botaoAnotacoes) {
+      botaoAnotacoes.hidden = !podeOcultarAnotacoes;
+      botaoAnotacoes.textContent = anotacoesOcultas ? 'Mostrar anotações das lesões' : 'Ocultar anotações das lesões';
+      botaoAnotacoes.setAttribute('aria-pressed', String(anotacoesOcultas));
+    }
+    document.querySelectorAll('[data-camada-editor] .lesao-editavel').forEach(atualizarRotuloDeMedidas);
+    window.endomapaParede?.ocultarAnotacoes(anotacoesOcultas);
+    window.endocartaAnastomoses.ocultarAnotacoes(anotacoesOcultas);
+  }
+  function atualizarPermissaoAnotacoes(perfil) {
+    podeOcultarAnotacoes = perfil?.pode_ocultar_anotacoes === true;
+    if (!podeOcultarAnotacoes) anotacoesOcultas = false;
+    atualizarBotaoAnotacoes();
+  }
+  atualizarPermissaoAnotacoes(window.endomapaMedico);
+  window.addEventListener('endomapa:perfil-carregado', evento => atualizarPermissaoAnotacoes(evento.detail));
+  botaoAnotacoes?.addEventListener('click', () => {
+    if (!podeOcultarAnotacoes) return;
+    anotacoesOcultas = !anotacoesOcultas;
+    atualizarBotaoAnotacoes();
+  });
+  botaoBaixar?.addEventListener("click", () => baixarMontagemManual('png'));
+  botaoCopiar?.addEventListener('click', copiarMontagemManual);
+  botaoJpeg?.addEventListener('click', () => baixarMontagemManual('jpeg'));
+  botaoPdf?.addEventListener("click", baixarPdfManual);
+  document.querySelectorAll("[data-editar-vista]").forEach(function (botao) {
+    botao.addEventListener("click", function () { ativarVista(botao.dataset.editarVista); });
+  });
+  mapasManuais.forEach(function (mapa) {
+    mapa.tabIndex = 0;
+    mapa.addEventListener("pointerdown", function () { ativarVista(mapa.dataset.mapaEditor); });
+    mapa.addEventListener('focus', function () { ativarVista(mapa.dataset.mapaEditor); });
+    mapa.querySelector("[data-mapa-base]")?.addEventListener("load", atualizarTodasAsLinhas);
+  });
+  window.addEventListener("endomapa:vistas-alteradas", function (evento) {
+    aplicarVistasManuais(evento.detail);
+  });
+  window.addEventListener("resize", atualizarTodasAsLinhas);
+  document.querySelector('[data-alternar-mapa]')?.addEventListener('click',()=>{
+    if(window.endomapaEditorManual.ocupado()||window.endomapaHistoricoManual?.ocupado()){
+      mostrar('Aguarde o salvamento ou a exportação terminar.');return;
+    }
+    const escolha=document.querySelector('input[name="vistas-editor"]:checked')?.value;
+    const vistas=vistasDaEscolha(escolha);
+    if(vistas.length!==2)return;
+    const destino=vistas.find(vista=>vista!==vistaAtiva);
+    if(!destino)return;
+    window.endomapaAbrirTela('editor-manual');
+    ativarVista(destino);
+    requestAnimationFrame(()=>{
+      const mapa=mapasManuais.find(m=>m.dataset.mapaEditor===destino);
+      mapa?.querySelector('.mapa-editor__desenho')?.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'});
+    });
+  });
+  window.addEventListener("endomapa:tela-aberta", function (evento) {
+    if (evento.detail === "editor-manual") atualizarTodasAsLinhas();
+  });
+  window.endocartaAnastomoses.configurar({fotografarOrgaos,limparMedida,numeroIntestinal,formatarMedida,fotografarEstilo});
+  window.addEventListener("endocarta:editar-anastomose",()=>{
+    definirCaneta(null);selecionada?.classList.remove("lesao-editavel--selecionada");
+    selecionada=null;selecoesPorVista.delete(vistaAtiva);controles.hidden=true;
+  });
+  window.endomapaCapturarMapaManual = capturarMapa;
+  window.endomapaEditorManual = { capturar: capturarMontagemEditavel, validar: validarMontagemEditavel, restaurar: restaurarMontagemEditavel, ocupado: () => exportacaoEmAndamento || Boolean(window.endomapaTubas?.ocupado()) || Boolean(window.endomapaOrgaos?.ocupado?.()) };
+  window.endomapaCapturarIntegracaoManual = capturarIntegracaoManual;
+  window.endomapaAdicionarRotulos = async function (imagem) {
+    const lesoes = fotografarLesoes();
+    const base = await carregarImagem(imagem);
+    const canvas = document.createElement("canvas");
+    canvas.width = base.naturalWidth;
+    canvas.height = base.naturalHeight;
+    const contexto = canvas.getContext("2d");
+    contexto.drawImage(base, 0, 0);
+    desenharRotulos(contexto, canvas, lesoes);
+    return canvas.toDataURL("image/png");
+  };
+
+  const opcaoEspecialSagital = document.createElement('label');
+  opcaoEspecialSagital.className = 'opcao-vista';
+  opcaoEspecialSagital.innerHTML = 'Incluir sagital <input type="checkbox" data-especial-sagital />';
+  document.querySelector('.opcao-vista--especiais')?.append(opcaoEspecialSagital);
+  const incluirSagital = opcaoEspecialSagital.querySelector('input');
+  incluirSagital.addEventListener('change', () => {
+    const especial = document.querySelector('input[name="vistas-editor"][value="especiais"]');
+    especial.checked = true;
+    especial.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  aplicarVistasManuais(document.querySelector('input[name="vistas-editor"]:checked')?.value || "coronal");
+
+  // A prévia e o editor sem conexão também precisam iniciar uma montagem vazia.
+  // Quando a biblioteca está disponível, ela cuida da confirmação e do vínculo salvo.
+  const montagemInicialVazia = capturarMontagemEditavel();
+  document.querySelector('[data-novo-manual]')?.addEventListener('click', () => {
+    if (window.endomapaHistoricoManual) return;
+    if (window.endomapaEditorManual.ocupado()) {
+      mostrar('Aguarde a exportação ou o carregamento terminar.');
+      return;
+    }
+    const atual = capturarMontagemEditavel();
+    const titulo = document.querySelector('[data-titulo-montagem]');
+    const temConteudo = Boolean(titulo?.value.trim()) || JSON.stringify(atual) !== JSON.stringify(montagemInicialVazia);
+    if (temConteudo && !window.confirm('Deseja descartar a montagem atual e iniciar um novo mapa?')) return;
+    const limpa=structuredClone(montagemInicialVazia);
+    for(const chave of ['escolha','ativa','especial','especialSagital','hidrosalpinge','histerectomia'])if(atual[chave]!==undefined)limpa[chave]=atual[chave];
+    limpa.escalaCinza=window.endomapaMedico?.configuracoes?.cor_mapa==='cinza';
+    limpa.transparenciaCinza=window.endomapaMedico?.configuracoes?.transparencia_cinza??0;
+    restaurarMontagemEditavel(limpa);
+    if (titulo) titulo.value = '';
+    const aviso = document.querySelector('[data-estado-salvar-manual]');
+    if (aviso) { aviso.textContent = ''; aviso.hidden = true; }
+    mostrar('Novo mapa iniciado.');
+  });
+
+  function aplicarVistasManuais(escolha) {
+    if (!mapasManuais.length) return;
+    const opcoesHidrosalpinge = document.querySelector('[data-opcoes-hidrosalpinge]');
+    if (opcoesHidrosalpinge) opcoesHidrosalpinge.hidden = escolha !== 'especiais' || document.querySelector('[data-mapa-especial]').value !== 'hidrosalpinge';
+    document.querySelector('[data-opcoes-histerectomia]').hidden = escolha !== 'especiais' || document.querySelector('[data-mapa-especial]').value !== 'histerectomia';
+    opcaoEspecialSagital.hidden = escolha === "especiais" && resolverVista(escolha) === vistaFalha;
+    window.endocartaMullerianas.mostrar(escolha === 'especiais' && document.querySelector('[data-mapa-especial]').value === 'malformacoes-mullerianas');
+    const vistasVisiveis = vistasDaEscolha(escolha);
+    escolha = resolverVista(escolha);
+    document.querySelectorAll("[data-vista-manual]").forEach(function (vista) {
+      vista.hidden = !vistasVisiveis.includes(vista.dataset.vistaManual);
+    });
+    const destino = vistasVisiveis.includes(vistaAtiva) ? vistaAtiva : vistasVisiveis[0];
+    ativarVista(destino);
+    if (botaoPdf) botaoPdf.textContent = vistasVisiveis.length === 2
+      ? "Gerar PDF A4 (2 páginas)" : `Gerar PDF A4 (${nomeDaVista(escolha)})`;
+    atualizarTodasAsLinhas();
+  }
+
+  function resolverVista(escolha) {
+    if (escolha !== 'especiais') return escolha;
+    const especial = document.querySelector('[data-mapa-especial]').value;
+    if (especial === 'malformacoes-mullerianas') return window.endocartaMullerianas.vista();
+    if (especial === 'histerectomia') return window.endocartaHisterectomias.vista();
+    return especial === 'hidrosalpinge' ? document.querySelector('[data-lado-hidrosalpinge]').value : especial;
+  }
+
+  function vistasDaEscolha(escolha) {
+    if (escolha === 'ambas') return ['coronal', 'sagital'];
+    const vista = resolverVista(escolha);
+    return escolha === 'especiais' && vista !== vistaFalha && incluirSagital.checked ? [vista, 'sagital'] : [vista];
+  }
+
+  function nomeDaVista(vista) {
+    const nomeMulleriana=window.endocartaMullerianas.nome(vista); if(nomeMulleriana)return nomeMulleriana;
+    const histerectomia = window.endocartaHisterectomias.modelos.find(m => m.id === vista);
+    if (histerectomia) return histerectomia.nome;
+    const lado = document.querySelector(`[data-lado-hidrosalpinge] option[value="${vista}"]`);
+    if (lado) return `Hidrosalpinge ${lado.textContent.toLowerCase()}`;
+    return document.querySelector(`[data-mapa-especial] option[value="${vista}"]`)?.textContent || vista;
+  }
+
+  function ativarVista(vista, restaurarSelecao = true) {
+    const mapa = mapasManuais.find(function (item) { return item.dataset.mapaEditor === vista; });
+    if (!mapa || mapa.closest("[data-vista-manual]")?.hidden) return;
+    if (vista !== vistaAtiva) {
+      definirCaneta(null);
+      selecoesPorVista.set(vistaAtiva, selecionada);
+      selecionada?.classList.remove("lesao-editavel--selecionada");
+      vistaAtiva = vista;
+      camada = mapa.querySelector("[data-camada-editor]");
+      selecionada = null;
+      controles.hidden = true;
+      if (estadoMapa) estadoMapa.hidden = true;
+      const anterior = selecoesPorVista.get(vista);
+      if (restaurarSelecao && anterior?.isConnected) selecionar(anterior);
+    }
+    document.querySelectorAll("[data-editar-vista]").forEach(function (botao) {
+      botao.setAttribute("aria-pressed", String(botao.dataset.editarVista === vistaAtiva));
+    });
+    document.querySelectorAll("[data-vista-manual]").forEach(function (item) {
+      item.classList.toggle("vista-manual--ativa", item.dataset.vistaManual === vistaAtiva);
+    });
+    documento?.ativar(vistaAtiva);
+    window.endocartaAnastomoses.ativar(vistaAtiva);
+    document.querySelectorAll('[data-alternar-vista]').forEach(item=>{
+      item.classList.toggle('vista-selecionada',item.dataset.alternarVista===(ehVistaSagital(vistaAtiva)?'sagital':'coronal'));
+    });
+    const alternar=document.querySelector('[data-alternar-mapa]');
+    if(alternar){
+      alternar.disabled=vistasDaEscolha(document.querySelector('input[name="vistas-editor"]:checked')?.value).length!==2;
+      alternar.title=alternar.disabled?'Selecione duas vistas para alternar':'Ir para a outra vista selecionada';
+      alternar.setAttribute('aria-label',alternar.disabled?'Alternar vistas: selecione duas vistas':`Alternar para a vista ${ehVistaSagital(vistaAtiva)?'coronal':'sagital'}`);
+    }
+    const indicacao = document.querySelector("[data-vista-em-edicao]");
+    if (indicacao) indicacao.textContent = `Adicionando lesões à vista ${nomeDaVista(vistaAtiva)}.`;
+    if (botaoBaixar) botaoBaixar.textContent = `Baixar vista ${nomeDaVista(vistaAtiva)} (PNG)`;
+    if (botaoJpeg) botaoJpeg.textContent = `Baixar vista ${nomeDaVista(vistaAtiva)} (JPEG)`;
+    document.querySelector("[data-limpar-mapa]").textContent = `Limpar vista ${nomeDaVista(vistaAtiva)}`;
+    atualizarTodasAsLinhas();
+  }
+
+  document.addEventListener("keydown", function (evento) {
+    const editor = camada.closest('[data-tela="editor-manual"]');
+    if (!editor || editor.closest("[hidden], [inert]") || evento.defaultPrevented || evento.isComposing || evento.altKey) return;
+    const alvo = evento.target;
+    if (alvo instanceof Element && (alvo.closest("input, textarea, select, [role='textbox'], .documento-textos, .documento-opcoes, .documento-texto") || alvo.isContentEditable)) {
+      const controleAnastomose=evento.key==='Delete'&&alvo.closest('.anastomoses')&&alvo.matches('select,input[type="range"]');
+      if(!controleAnastomose)return;
+    }
+    const tecla = evento.key.toLowerCase();
+    const comando = evento.ctrlKey || evento.metaKey;
+    if (comando && !evento.shiftKey && tecla === "c" && selecionada?.isConnected) {
+      evento.preventDefault();
+      imagemCopiada = { src: selecionada.querySelector("img").getAttribute("src"), dados: { ...selecionada.dataset } };
+      quantidadeDeColagens = 0;
+      mostrar(`${selecionada.dataset.nome} copiada com os ajustes atuais. Use Ctrl+V para colar.`);
+    } else if (comando && !evento.shiftKey && tecla === "v" && imagemCopiada) {
+      evento.preventDefault();
+      if(imagemCopiada.dados.nome==='Istmocele'&&!ehVistaSagital(vistaAtiva)){mostrar('Escolha a vista sagital para colar a istmocele.');return;}
+      if (evento.repeat) return;
+      const dados = { ...imagemCopiada.dados };
+      delete dados.id;
+      delete dados.paredePar;
+      const deslocamento = (++quantidadeDeColagens % 6) * 3;
+      for (const campo of ["x", "y", "medidaX", "medidaY"]) {
+        dados[campo] = String(limitar(Number(dados[campo]) + deslocamento, 4, 96));
+      }
+      adicionarLesao(imagemCopiada.src, dados.nome, dados.proporcao, dados.semRecorte, dados.tamanho, dados.giro, dados.tamanhoMinimo, dados);
+      selecionada.focus({ preventScroll: true });
+      mostrar(`${dados.nome} colada com os ajustes copiados. Arraste para posicioná-la.`);
+    } else if (!comando && !evento.shiftKey && tecla === "delete" && !evento.repeat) {
+      if(selecionada?.isConnected){evento.preventDefault();removerSelecionada();}
+      else if(window.endocartaAnastomoses.removerSelecionada(vistaAtiva))evento.preventDefault();
+    }
+  });
+
+  function adicionarLesao(src, nome, proporcao = "1.8", semRecorte = "false", tamanhoInicial = "100", giroInicial = "0", tamanhoMinimo = "40", dadosCopiados = null) {
+    window.endomapaTubas?.desativar();
+    orgaosDaVista(vistaAtiva)?.desativar();
+    window.endomapaUtero?.desativar();
+    window.endomapaUteroCoronal?.desativar();
+    definirCaneta(null);
+    const lesao = document.createElement("button");
+    const deslocamento = ((proximoId - 1) % 5) * 3;
+    lesao.type = "button";
+    lesao.className = "lesao-editavel";
+    lesao.dataset.id = String(proximoId++);
+    nome=normalizarNomeLesao(nome);
+    lesao.dataset.nome = nome;
+    lesao.dataset.nomeNoMapa = (/^Aderência em traços [123]$/.test(nome) ? 'Aderências' : /^Intestinal (coronal|sagital)$/.test(nome) ? 'Intestinal' : nome).replace(/\s+[123]$/, '');
+    lesao.dataset.proporcao = proporcao;
+    lesao.dataset.semRecorte = semRecorte;
+    lesao.dataset.x = String(44 + deslocamento);
+    lesao.dataset.y = String(45 + deslocamento);
+    lesao.dataset.giro = giroInicial;
+    lesao.dataset.tamanho = tamanhoInicial;
+    lesao.dataset.tamanhoMinimo = tamanhoMinimo;
+    lesao.dataset.eixoX = "100";
+    lesao.dataset.eixoY = "100";
+    lesao.dataset.medida1 = "";
+    lesao.dataset.medida2 = "";
+    lesao.dataset.medida3 = "";
+    lesao.dataset.medidaX = String(56 + deslocamento);
+    lesao.dataset.medidaY = String(52 + deslocamento);
+    if (dadosCopiados) Object.assign(lesao.dataset, dadosCopiados);
+    lesao.dataset.nomeNoMapa=normalizarNomeLesao(lesao.dataset.nomeNoMapa).replace(/^Leiomioma 5$/i, 'Leiomioma');
+    if (dadosCopiados?.medida1 === undefined) {
+      const existentes = Array.from(camada.querySelectorAll('.lesao-editavel'));
+      // Novos folículos mantêm o grupo sem nome quando o usuário já apagou o texto.
+      const foliculos = existentes.filter(ehFoliculo);
+      if (ehFoliculo(lesao) && foliculos.length && foliculos.every(item => !(item.dataset.nomeNoMapa || '').trim())) lesao.dataset.nomeNoMapa = '';
+      const ocupados = existentes.filter(item => item.dataset.nomeNoMapa && !(ehFoliculo(lesao) && ehFoliculo(item) && item.dataset.nomeNoMapa === lesao.dataset.nomeNoMapa));
+      let y = Number(lesao.dataset.medidaY);
+      for (let tentativa = 0; tentativa < 20 && ocupados.some(item => Math.abs(Number(item.dataset.medidaX) - Number(lesao.dataset.medidaX)) < 20 && Math.abs(Number(item.dataset.medidaY) - y) < 4); tentativa++) y = y >= 86 ? 20 : y + 4;
+      lesao.dataset.medidaY = String(y);
+    }
+    if (nome !== 'Ceco, apêndice e íleo terminal' && orgaosDaVista(vistaAtiva) && dadosCopiados?.medida1 === undefined) {
+      const ladoSomp = /somp-(esquerdo|direito)\.png/.exec(src)?.[1];
+      const posicao = ladoSomp && orgaosDaVista(vistaAtiva)?.estado()[ladoSomp];
+      if (posicao) { lesao.dataset.x = String(Number(lesao.dataset.x) + posicao.x * 100 / 1086); lesao.dataset.y = String(Number(lesao.dataset.y) + posicao.y * 100 / 1448); }
+      lesao.dataset.orgao = dadosCopiados?.orgao || orgaosDaVista(vistaAtiva)?.localizar(Number(lesao.dataset.x), Number(lesao.dataset.y)) || '';
+    }
+    lesao.setAttribute("aria-label", `${nome}. Arraste para mover.`);
+    if(['sagital','coronal'].includes(vistaAtiva)&&dadosCopiados?.uteroX===undefined) vincularUtero(lesao);
+    if(!['sagital','coronal'].includes(vistaAtiva)){delete lesao.dataset.uteroX;delete lesao.dataset.uteroY;}
+    lesao.style.setProperty("--proporcao-lesao", proporcao);
+    lesao.classList.toggle("lesao-editavel--sem-recorte", semRecorte === "true");
+    lesao.innerHTML = `<img src="${src}" alt="" draggable="false" />`;
+    atualizarRecorte(lesao);
+    lesao.addEventListener("pointerdown", iniciarMovimento);
+    lesao.addEventListener("click", function () { selecionar(lesao); });
+    camada.append(lesao);
+    window.endocartaAtualizarLogoCoronal?.();
+    atualizarVisual(lesao);
+    if(vistaAtiva==='parede-abdominal'&&/endometrioma-parede-v[23]\.png(?:\?|$)/.test(src)&&!restaurandoMontagem){
+      lesao.dataset.paredePar=crypto.randomUUID();window.endomapaParede?.inserirPar(lesao.dataset.paredePar);
+    }
+    criarRotuloDeMedidas(lesao);
+    atualizarTodasAsLinhas();
+    selecionar(lesao);
+    mostrar(`${nome} adicionada. Arraste a imagem para posicioná-la.`);
+    if(!restaurandoMontagem)requestAnimationFrame(()=>{
+      if(selecionada!==lesao||!lesao.isConnected)return;
+      definirControlesRecolhidos(matchMedia('(max-width: 700px)').matches);controles.hidden=false;
+      if (matchMedia('(max-width: 700px)').matches) {
+        lesao.scrollIntoView({block:'center',behavior:'instant'});
+        return;
+      }
+      const coluna=controles.closest('.documento-ajustes');
+      if(coluna)coluna.scrollTop=0;
+      controles.scrollTop=0;
+      const topo=controles.querySelector('.controles-lesao__topo'),r=topo.getBoundingClientRect();
+      if(r.top<80||r.bottom>innerHeight-90)topo.scrollIntoView({block:'nearest',behavior:'instant'});
+    });
+  }
+
+  function atualizarBotaoOrdem() {
+    const botao = document.querySelector('[data-trazer-lesao-frente]');
+    if (botao) botao.textContent = selecionada?.dataset.ordemCamada === 'frente' ? 'Enviar para trás' : 'Trazer para a frente';
+  }
+  function selecionar(lesao) {
+    document.querySelector('[data-remover-lesao]').textContent = lesao.dataset.nome === 'Ceco, apêndice e íleo terminal' ? 'Excluir estrutura' : 'Excluir esta lesão';
+
+    window.endomapaParede?.editarNoPainel(false);
+    if(!restaurandoMontagem&&lesao.dataset.paredePar)window.endomapaParede?.ativarPar(lesao.dataset.paredePar);
+    const vista = lesao.closest("[data-camada-editor]")?.dataset.camadaEditor;
+    if (vista && vista !== vistaAtiva) ativarVista(vista, false);
+    window.endocartaAnastomoses.desativar(vistaAtiva);
+    if (selecionada !== lesao) definirControlesRecolhidos(false);
+    camada.querySelectorAll(".lesao-editavel").forEach(function (item) {
+      item.classList.toggle("lesao-editavel--selecionada", item === lesao);
+    });
+    selecionada = lesao;
+    atualizarBotaoOrdem();
+    controles.hidden = false;
+    giro.value = lesao.dataset.giro;
+    tamanho.min = lesao.dataset.tamanhoMinimo || "40";
+    tamanho.step = /diu-(cobre|hormonal)-sagital-/.test(lesao.querySelector('img')?.getAttribute('src') || '') ? '1' : '5';
+    tamanho.value = lesao.dataset.tamanho;
+    const painelIntestinal=document.querySelector('[data-medidas-intestinais]');
+    painelIntestinal.hidden=!ehIntestinal(lesao);
+    document.querySelectorAll('[data-intestinal]').forEach(campo=>{campo.value=ehIntestinal(lesao)?lesao.dataset[campo.dataset.intestinal]||'':'';});
+    const istmocele=lesao.dataset.nome==='Istmocele';
+    for(const controle of [eixoX,eixoY]){controle.min=istmocele?'5':'40';controle.max=istmocele?'400':'250';controle.step=istmocele?'1':'5';}
+    eixoX.closest('label').querySelector('span').firstChild.textContent=istmocele?'Profundidade na parede ':'Eixo X · horizontal ';
+    eixoY.closest('label').querySelector('span').firstChild.textContent=istmocele?'Largura da abertura ':'Eixo Y · vertical ';
+    document.querySelectorAll('[data-medida]').forEach(campo=>{
+      const i=Number(campo.dataset.medida)-1,label=campo.closest('label');label.hidden=i>=3&&!istmocele;
+      label.querySelector('span').textContent=istmocele?nomesMedidasIstmocele[i]:["1ª medida","2ª medida","3ª medida · opcional"][i]||'';
+    });
+    eixoX.value = lesao.dataset.eixoX;
+    eixoY.value = lesao.dataset.eixoY;
+    nomeNoMapa.value = lesao.dataset.nomeNoMapa || "";
+    if (campoFigo) campoFigo.hidden = !ehLeiomioma(lesao);
+    if (controleFigo) controleFigo.value = lesao.dataset.figo || '';
+    document.querySelectorAll("[data-medida]").forEach(function (campo) {
+      campo.value = converterMedida(lesao.dataset[`medida${campo.dataset.medida}`] || '', unidadeMedidas === 'mm' ? 10 : 1);
+    });
+    document.querySelector("[data-nome-lesao]").textContent = lesao.dataset.nome;
+    window.endomapaParede?.mostrarDistancias(lesao.dataset.paredePar);
+    atualizarValoresControles();
+    atualizarAlcasDiretas();
+  }
+
+  // As alças pertencem ao editor, não à imagem exportada.
+  function atualizarAlcasDiretas() {
+    const lesao = selecionada;
+    const area = lesao?.closest('[data-camada-editor]');
+    if (!area || area !== camada || !lesao.isConnected || !lesao.classList.contains('lesao-editavel--selecionada') || controles.hidden || canetaAtiva || borrachaAtiva ||
+        restaurandoMontagem || window.endomapaParede?.geometriaEmEdicao()) {
+      alcasDiretas?.remove();
+      observadorAlcas?.disconnect();
+      alvoDasAlcas = null;
+      return;
+    }
+    if (!alcasDiretas) {
+      alcasDiretas = document.createElement('div');
+      alcasDiretas.className = 'alcas-lesao';
+      for (const [tipo, icone, nome] of [
+        ['giro','↻','Girar lesão'],
+        ['tamanho','↘','Redimensionar lesão']
+      ]) {
+        const botao = document.createElement('button');
+        botao.type = 'button';
+        botao.dataset.ajusteDireto = tipo;
+        botao.setAttribute('aria-label', nome);
+        botao.title = nome;
+        botao.innerHTML = '<span aria-hidden="true">'+icone+'</span>';
+        botao.addEventListener('pointerdown', iniciarAjusteDireto);
+        botao.addEventListener('click', e => e.stopPropagation());
+        botao.addEventListener('keydown', e => {
+          if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key) || !selecionada) return;
+          if (exportacaoEmAndamento || window.endomapaHistoricoManual?.ocupado()) return;
+          e.preventDefault(); e.stopPropagation();
+          const sinal = ['ArrowRight','ArrowUp'].includes(e.key) ? 1 : -1;
+          aplicarAjusteDireto(selecionada,tipo,Number(selecionada.dataset[tipo])+sinal*(tipo==='giro'?5:Number(tamanho.step)));
+        });
+        alcasDiretas.append(botao);
+      }
+      observadorAlcas = new ResizeObserver(atualizarAlcasDiretas);
+      new MutationObserver(atualizarAlcasDiretas).observe(controles,{attributes:true,attributeFilter:['hidden']});
+    }
+    if (alcasDiretas.parentElement !== area) area.append(alcasDiretas);
+    if (alvoDasAlcas !== lesao) {
+      observadorAlcas.disconnect();
+      observadorAlcas.observe(lesao);
+      observadorAlcas.observe(area);
+      alvoDasAlcas = lesao;
+    }
+    if (!area.clientWidth || !area.clientHeight) return;
+    const x = area.clientWidth * Number(lesao.dataset.x)/100;
+    const y = area.clientHeight * Number(lesao.dataset.y)/100;
+    const a = Number(lesao.dataset.giro)*Math.PI/180;
+    const w = Math.max(22,lesao.offsetWidth*Number(lesao.dataset.tamanho)*Number(lesao.dataset.eixoX)/20000);
+    const h = Math.max(22,lesao.offsetHeight*Number(lesao.dataset.tamanho)*Number(lesao.dataset.eixoY)/20000);
+    const pos = (dx,dy) => [
+      limitar(x+dx*Math.cos(a)-dy*Math.sin(a),22,area.clientWidth-22),
+      limitar(y+dx*Math.sin(a)+dy*Math.cos(a),22,area.clientHeight-22)
+    ];
+    const rot = pos(0,-h-16);
+    let tam = pos(w+14,h+14);
+    if (Math.hypot(rot[0]-tam[0],rot[1]-tam[1])<44) {
+      const opcoes = [pos(-w-14,h+14),pos(w+14,-h-14),pos(-w-14,-h-14),pos(0,h+24)];
+      tam = opcoes.sort((b,c)=>Math.hypot(c[0]-rot[0],c[1]-rot[1])-Math.hypot(b[0]-rot[0],b[1]-rot[1]))[0];
+    }
+    [rot,tam].forEach(([px,py],i)=>{
+      const botao=alcasDiretas.children[i];
+      botao.style.left=px+'px'; botao.style.top=py+'px';
+    });
+  }
+
+  function aplicarAjusteDireto(lesao,tipo,valor) {
+    if (lesao !== selecionada || !lesao.isConnected) return;
+    if (tipo === 'giro') {
+      giro.value = String(Math.round(((valor+180)%360+360)%360-180));
+      lesao.dataset.giro = giro.value;
+    } else {
+      const min=Number(tamanho.min), passo=Number(tamanho.step);
+      tamanho.value=String(limitar(min+Math.round((valor-min)/passo)*passo,min,Number(tamanho.max)));
+      lesao.dataset.tamanho=tamanho.value;
+    }
+    atualizarVisual(lesao);
+    atualizarValoresControles();
+    atualizarRotuloDeMedidas(lesao);
+  }
+
+  function iniciarAjusteDireto(e) {
+    if (e.button!==0 || e.isPrimary===false || !selecionada || exportacaoEmAndamento ||
+        window.endomapaHistoricoManual?.ocupado()) return;
+    e.preventDefault(); e.stopPropagation();
+    const botao=e.currentTarget, lesao=selecionada, tipo=botao.dataset.ajusteDireto;
+    const area=lesao.closest('[data-camada-editor]');
+    const vetor = ev => {
+      const r=area.getBoundingClientRect();
+      return [ev.clientX-r.left-r.width*Number(lesao.dataset.x)/100,
+              ev.clientY-r.top-r.height*Number(lesao.dataset.y)/100];
+    };
+    const [dx,dy]=vetor(e);
+    let angulo=Math.atan2(dy,dx), valor=Number(lesao.dataset[tipo]);
+    const raio=Math.hypot(dx,dy);
+    const unidade=Math.max(0.01,Math.hypot(lesao.offsetWidth*Number(lesao.dataset.eixoX)/20000,lesao.offsetHeight*Number(lesao.dataset.eixoY)/20000));
+    if(e.pointerType==='mouse')botao.focus({preventScroll:true});
+    botao.setPointerCapture(e.pointerId);
+    const mover=ev=>{
+      if (ev.pointerId!==e.pointerId || selecionada!==lesao) return;
+      ev.preventDefault();ev.stopPropagation();
+      const [px,py]=vetor(ev);
+      if(tipo==='giro'){
+        if(Math.hypot(px,py)<4)return;
+        const proximo=Math.atan2(py,px);
+        valor+=Math.atan2(Math.sin(proximo-angulo),Math.cos(proximo-angulo))*180/Math.PI;
+        angulo=proximo;
+        aplicarAjusteDireto(lesao,tipo,valor);
+      }else aplicarAjusteDireto(lesao,tipo,valor+(Math.hypot(px,py)-raio)/unidade);
+    };
+    const terminar=ev=>{
+      if(ev.pointerId!==e.pointerId)return;
+      botao.removeEventListener('pointermove',mover);
+      for(const evt of ['pointerup','pointercancel','lostpointercapture'])botao.removeEventListener(evt,terminar);
+      if(botao.hasPointerCapture(e.pointerId))botao.releasePointerCapture(e.pointerId);
+    };
+    botao.addEventListener('pointermove',mover);
+    for(const evt of ['pointerup','pointercancel','lostpointercapture'])botao.addEventListener(evt,terminar);
+  }
+
+  function iniciarMovimento(evento) {
+    const lesao = evento.currentTarget;
+    const camadaDoMovimento = lesao.closest("[data-camada-editor]");
+    selecionar(lesao);
+    if (matchMedia('(max-width: 700px)').matches) definirControlesRecolhidos(true);
+    evento.preventDefault();
+    lesao.focus({ preventScroll: true });
+    lesao.setPointerCapture(evento.pointerId);
+    const mover = function (movimento) {
+      const area = camadaDoMovimento.getBoundingClientRect();
+      if (!area.width || !area.height) return;
+      lesao.dataset.x = limitar(((movimento.clientX - area.left) / area.width) * 100, 3, 97).toFixed(1);
+      lesao.dataset.y = limitar(((movimento.clientY - area.top) / area.height) * 100, 3, 97).toFixed(1);
+      atualizarVisual(lesao);
+      atualizarRotuloDeMedidas(lesao);
+    };
+    const terminar = function () {
+      if (lesao.dataset.nome !== 'Ceco, apêndice e íleo terminal' && orgaosDaVista(camadaDoMovimento.dataset.camadaEditor)) lesao.dataset.orgao = orgaosDaVista(camadaDoMovimento.dataset.camadaEditor)?.localizar(Number(lesao.dataset.x), Number(lesao.dataset.y)) || '';
+      if (['sagital','coronal'].includes(camadaDoMovimento.dataset.camadaEditor)) vincularUtero(lesao);
+      lesao.removeEventListener("pointermove", mover);
+      lesao.removeEventListener("pointerup", terminar);
+      lesao.removeEventListener("pointercancel", terminar);
+    };
+    lesao.addEventListener("pointermove", mover);
+    lesao.addEventListener("pointerup", terminar);
+    lesao.addEventListener("pointercancel", terminar);
+  }
+
+  function aplicarControles() {
+    if(window.endomapaParede?.geometriaEmEdicao()){
+      window.endomapaParede.aplicarGeometria({giro:Number(giro.value),tamanho:Number(tamanho.value),eixoX:Number(eixoX.value),eixoY:Number(eixoY.value)});
+      atualizarValoresControles();return;
+    }
+    if (!selecionada) return;
+    selecionada.dataset.giro = giro.value;
+    selecionada.dataset.tamanho = tamanho.value;
+    selecionada.dataset.eixoX = eixoX.value;
+    selecionada.dataset.eixoY = eixoY.value;
+    atualizarVisual(selecionada);
+    atualizarValoresControles();
+  }
+
+  function alterarGiro(passo) {
+    if (!selecionada&&!window.endomapaParede?.geometriaEmEdicao()) return;
+    giro.value = String(limitar(Number(giro.value) + passo, -180, 180));
+    aplicarControles();
+  }
+
+  function alterarTamanho(passo) {
+    if (!selecionada&&!window.endomapaParede?.geometriaEmEdicao()) return;
+    if (Number(tamanho.min) < 40) passo = Math.sign(passo) * Number(tamanho.step);
+    tamanho.value = String(limitar(Number(tamanho.value) + passo, Number(tamanho.min), 250));
+    aplicarControles();
+  }
+
+  function aplicarMedidas(evento) {
+    if (!selecionada) return;
+    const campo = evento.currentTarget;
+    campo.value = limparMedida(campo.value);
+    // A montagem continua armazenando centímetros, inclusive para mapas antigos.
+    selecionada.dataset[`medida${campo.dataset.medida}`] = converterMedida(campo.value, unidadeMedidas === 'mm' ? 0.1 : 1);
+    atualizarRotuloDeMedidas(selecionada);
+  }
+
+  function criarRotuloDeMedidas(lesao) {
+    const linha = document.createElement("span");
+    linha.className = "linha-medida-editavel";
+    linha.dataset.linhaId = lesao.dataset.id;
+    linha.hidden = true;
+    const rotulo = document.createElement("span");
+    rotulo.className = "medida-lesao-editavel";
+    rotulo.dataset.medidaId = lesao.dataset.id;
+    rotulo.hidden = true;
+    rotulo.setAttribute("aria-label", "Arraste para mover o nome e as medidas");
+    rotulo.addEventListener("pointerdown", iniciarMovimentoDaMedida);
+    camada.append(linha, rotulo);
+    atualizarRotuloDeMedidas(lesao);
+  }
+
+  function atualizarRotuloDeMedidas(lesao) {
+    const camadaDaLesao = lesao.closest("[data-camada-editor]");
+    const rotulo = camadaDaLesao?.querySelector(`[data-medida-id="${lesao.dataset.id}"]`);
+    if (!rotulo) return;
+    const linhas = linhasDoRotulo(lesao);
+    rotulo.textContent = linhas.join("\n");
+    rotulo.hidden = !linhas.length;
+    rotulo.style.left = `${lesao.dataset.medidaX}%`;
+    rotulo.style.top = `${lesao.dataset.medidaY}%`;
+    if(ehIntestinal(lesao)&&camadaDaLesao.clientWidth&&linhas.length){
+      const margem=100*(rotulo.offsetWidth/2+6)/camadaDaLesao.clientWidth;
+      const altura=100*(rotulo.offsetHeight+6)/camadaDaLesao.clientHeight;
+      lesao.dataset.medidaX=String(limitar(Number(lesao.dataset.medidaX),Math.min(50,margem),Math.max(50,100-margem)));
+      lesao.dataset.medidaY=String(limitar(Number(lesao.dataset.medidaY),1,Math.max(1,100-altura)));
+      rotulo.style.left=lesao.dataset.medidaX+'%';rotulo.style.top=lesao.dataset.medidaY+'%';
+    }
+    atualizarLinhaDeMedida(lesao, Boolean(linhas.length));
+  }
+
+  function ehFoliculo(lesao) {
+    return normalizarNomeLesao(lesao.dataset.nome).toLocaleLowerCase('pt-BR') === 'folículo';
+  }
+
+  function ehLeiomioma(lesao) {
+    return /^Leiomioma\b/i.test(normalizarNomeLesao(lesao.dataset.nome));
+  }
+
+  function linhasDoRotulo(lesao, grupo) {
+    // Exportações usam a escolha capturada no clique, mesmo se o botão mudar depois.
+    if (lesao.linhasAnastomose) return lesao.linhasAnastomose;
+    if (lesao.anotacoesOcultas ?? anotacoesOcultas) return [];
+    let nome = (lesao.dataset.nomeNoMapa || "").trim();
+    const itens = grupo || Array.from(lesao.closest?.('[data-camada-editor]')?.querySelectorAll('.lesao-editavel') || []);
+    const primeiro = ehFoliculo(lesao) ? itens.find(item => ehFoliculo(item) && (item.dataset.nomeNoMapa || '').trim().toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR')) : null;
+    if (ehLeiomioma(lesao)) {
+      if (/^(?:[0-8]|2-5)$/.test(lesao.dataset.figo || '')) {
+        nome = (nome || 'Leiomioma').replace(/\s*\(FIGO (?:[0-8]|2-5)\)/gi, '');
+        nome = /Leiomioma\b/i.test(nome)
+          ? nome.replace(/Leiomioma\b/i, `Leiomioma (FIGO ${lesao.dataset.figo})`)
+          : `Leiomioma (FIGO ${lesao.dataset.figo}) ${nome}`;
+      }
+    } else if (ehFoliculo(lesao) && primeiro && primeiro !== lesao) nome = '';
+    const unidade = lesao.unidadeMedidas || unidadeMedidas;
+    if(lesao.dataset.nome==='Istmocele')return [nome,...nomesMedidasIstmocele.map((titulo,i)=>{
+      const v=lesao.dataset['medida'+(i+1)];return v?titulo+': '+formatarMedida(converterMedida(v,unidade==='mm'?10:1))+' '+unidade:'';
+    })].filter(Boolean);
+    const valores = [lesao.dataset.medida1, lesao.dataset.medida2, lesao.dataset.medida3]
+      .filter(Boolean).map(valor => formatarMedida(converterMedida(valor, unidade === 'mm' ? 10 : 1)));
+    const linhas=[nome, valores.length ? `${valores.join(" × ")} ${unidade}` : ""].filter(Boolean);
+    if(ehIntestinal(lesao)){
+      if(lesao.dataset.distanciaBordaAnal)linhas.push('Distância da borda anal: '+formatarMedida(lesao.dataset.distanciaBordaAnal)+' cm');
+      if(lesao.dataset.extensaoCircunferencial)linhas.push('Extensão circunferencial: '+Number(lesao.dataset.extensaoCircunferencial.replace(',','.')).toLocaleString('pt-BR')+'%');
+      if(lesao.dataset.profundidadeParietal)linhas.push('Profundidade de infiltração parietal: '+lesao.dataset.profundidadeParietal);
+    }
+    // Quebras explícitas mantêm o mesmo texto na tela e no PDF.
+    return ehIntestinal(lesao)?linhas.flatMap(texto=>{
+      const partes=[];let linha='';
+      for(const palavra of texto.split(' ')){if(linha&&(linha+' '+palavra).length>35){partes.push(linha);linha=palavra}else linha+=(linha?' ':'')+palavra;}
+      if(linha)partes.push(linha);return partes;
+    }):linhas;
+  }
+
+  function iniciarMovimentoDaMedida(evento) {
+    const rotulo = evento.currentTarget;
+    const camadaDoMovimento = rotulo.closest("[data-camada-editor]");
+    const lesao = camadaDoMovimento.querySelector(`[data-id="${rotulo.dataset.medidaId}"]`);
+    if (!lesao) return;
+    selecionar(lesao);
+    evento.preventDefault();
+    rotulo.setPointerCapture(evento.pointerId);
+    const mover = function (movimento) {
+      const area = camadaDoMovimento.getBoundingClientRect();
+      if (!area.width || !area.height) return;
+      lesao.dataset.medidaX = limitar(((movimento.clientX - area.left) / area.width) * 100, 4, 96).toFixed(1);
+      lesao.dataset.medidaY = limitar(((movimento.clientY - area.top) / area.height) * 100, 4, 96).toFixed(1);
+      atualizarRotuloDeMedidas(lesao);
+    };
+    const terminar = function () {
+      rotulo.removeEventListener("pointermove", mover);
+      rotulo.removeEventListener("pointerup", terminar);
+      rotulo.removeEventListener("pointercancel", terminar);
+    };
+    rotulo.addEventListener("pointermove", mover);
+    rotulo.addEventListener("pointerup", terminar);
+    rotulo.addEventListener("pointercancel", terminar);
+  }
+
+  function pontaDaIndicacao(lesao, largura, altura) {
+    const g = geometriaDaLesao(lesao, largura, altura);
+    const nome = lesao.dataset.nome || '';
+    if (!/^Adenomiose (difusa|discreta) (sagital|coronal)$/.test(nome)) return { x: largura * Number(lesao.dataset.x) / 100, y: altura * Number(lesao.dataset.y) / 100 };
+    // Ponto dentro da trama, em vez do centro transparente da cavidade.
+    const sagital = nome.endsWith('sagital');
+    const dx = g.largura * (sagital ? 0.12 : 0);
+    const dy = g.altura * (sagital ? -0.21 : -0.32);
+    return { x: g.x + dx * Math.cos(g.giro) - dy * Math.sin(g.giro), y: g.y + dx * Math.sin(g.giro) + dy * Math.cos(g.giro) };
+  }
+
+  function atualizarLinhaDeMedida(lesao, visivel) {
+    const camadaDaLesao = lesao.closest("[data-camada-editor]");
+    const linha = camadaDaLesao?.querySelector(`[data-linha-id="${lesao.dataset.id}"]`);
+    if (!linha) return;
+    linha.hidden = !visivel;
+    if (!visivel) return;
+    const area = camadaDaLesao.getBoundingClientRect();
+    const ponta = pontaDaIndicacao(lesao, area.width, area.height);
+    const inicioX = ponta.x;
+    const inicioY = ponta.y;
+    const fimX = area.width * Number(lesao.dataset.medidaX) / 100;
+    const fimY = area.height * Number(lesao.dataset.medidaY) / 100;
+    const distancia = Math.hypot(fimX - inicioX, fimY - inicioY);
+    const angulo = Math.atan2(fimY - inicioY, fimX - inicioX) * 180 / Math.PI;
+    linha.style.left = `${inicioX}px`;
+    linha.style.top = `${inicioY}px`;
+    linha.style.width = `${distancia}px`;
+    linha.style.transform = `rotate(${angulo}deg)`;
+  }
+
+  window.addEventListener('endocarta:istmocele-pronta',atualizarTodasAsLinhas);
+  function atualizarTodasAsLinhas() {
+    document.querySelectorAll("[data-camada-editor] .lesao-editavel").forEach(function (lesao) {
+      if(lesao.dataset.nome==='Istmocele')atualizarVisual(lesao);
+      atualizarRotuloDeMedidas(lesao);
+    });
+    atualizarAlcasDiretas();
+  }
+
+  function limparMedida(valor) {
+    const partes = String(valor).replace(".", ",").replace(/[^0-9,]/g, "").split(",");
+    return partes.length > 1 ? `${partes.shift()},${partes.join("").slice(0, 2)}` : partes[0];
+  }
+
+  function converterMedida(valor, fator) {
+    if (!valor || fator === 1) return valor;
+    const numero = Number(String(valor).replace(',', '.'));
+    return Number.isFinite(numero) ? String(Number((numero * fator).toFixed(8))).replace('.', ',') : valor;
+  }
+
+  function formatarMedida(valor) {
+    const numero = Number(String(valor).replace(",", "."));
+    if (!Number.isFinite(numero)) return valor;
+    return numero.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  }
+
+  function atualizarVisual(lesao) {
+    lesao.style.left = `${lesao.dataset.x}%`;
+    lesao.style.top = `${lesao.dataset.y}%`;
+    lesao.style.setProperty("--giro-editor", `${lesao.dataset.giro}deg`);
+    lesao.style.setProperty("--tamanho-editor", Number(lesao.dataset.tamanho) / 100);
+    lesao.style.setProperty("--escala-x-editor", Number(lesao.dataset.eixoX) / 100);
+    lesao.style.setProperty("--escala-y-editor", Number(lesao.dataset.eixoY) / 100);
+    if(lesao.dataset.nome==='Istmocele')window.endocartaIstmocele.atualizar(lesao);
+    if (lesao === selecionada) atualizarAlcasDiretas();
+  }
+
+  function atualizarValoresControles() {
+    document.querySelector("[data-valor-giro]").textContent = `${giro.value}°`;
+    document.querySelector("[data-valor-tamanho]").textContent = `${tamanho.value}%`;
+    document.querySelector("[data-valor-eixo-x]").textContent = `${eixoX.value}%`;
+    document.querySelector("[data-valor-eixo-y]").textContent = `${eixoY.value}%`;
+  }
+
+  function removerSelecionada() {
+    if (!selecionada) return;
+    const nome = selecionada.dataset.nome;
+    if(selecionada.dataset.paredePar)window.endomapaParede?.removerPar(selecionada.dataset.paredePar);
+    camada.querySelector(`[data-medida-id="${selecionada.dataset.id}"]`)?.remove();
+    camada.querySelector(`[data-linha-id="${selecionada.dataset.id}"]`)?.remove();
+    selecionada.remove();
+    window.endocartaAtualizarLogoCoronal?.();
+    atualizarTodasAsLinhas();
+    selecionada = null;
+    controles.hidden = true;
+    mostrar(`${nome} excluída do mapa.`);
+  }
+
+  function limparMapa() {
+    window.endocartaAnastomoses.limpar(vistaAtiva);
+    if (vistaAtiva === 'coronal') window.endomapaUteroCoronal?.restaurar();
+    if (vistaAtiva === 'parede-abdominal') window.endomapaParede?.restaurar();
+    orgaosDaVista(vistaAtiva)?.restaurar();
+    if (vistaAtiva === 'sagital') window.endomapaUtero?.restaurar();
+    if (vistaAtiva === vistaFalha) window.endocartaFalhaPeritoneal.restaurar();
+    window.endomapaTubas?.restaurar(vistaAtiva);
+    const caneta = canetas.get(vistaAtiva);
+    if (caneta) {
+      caneta.limparBorracha();
+      finalizarTraco(caneta); caneta.tracos.length = 0; redesenharCaneta(caneta); caneta.atualizar();
+    }
+    documento?.limpar(vistaAtiva);
+    camada.replaceChildren();
+    window.endocartaAtualizarLogoCoronal?.();
+    selecionada = null;
+    atualizarAlcasDiretas();
+    controles.hidden = true;
+    selecoesPorVista.delete(vistaAtiva);
+    mostrar(`Vista ${nomeDaVista(vistaAtiva)} limpa. Escolha uma lesão para começar novamente.`);
+  }
+
+  window.addEventListener('endomapa:excluir-par-parede',evento=>{
+    const alvo=Array.from(document.querySelectorAll('[data-camada-editor="parede-abdominal"] .lesao-editavel')).find(l=>l.dataset.paredePar===evento.detail);
+    if(alvo){selecionar(alvo);removerSelecionada();}else window.endomapaParede?.removerPar(evento.detail);
+  });
+  window.addEventListener('endomapa:selecionar-par-parede',evento=>{
+    const alvo=Array.from(document.querySelectorAll('[data-camada-editor="parede-abdominal"] .lesao-editavel')).find(l=>l.dataset.paredePar===evento.detail);
+    if(alvo){selecionar(alvo);definirControlesRecolhidos(false);window.endomapaParede?.editarNoPainel(true);atualizarAlcasDiretas();}
+  });
+
+  function mostrar(texto) { mensagem.textContent = texto; }
+  function normalizarNomeLesao(nome) {
+    return String(nome||'').replace(/\bmiomas?\b/gi,m=>m.toLowerCase().endsWith('s')?'Leiomiomas':'Leiomioma').replace(/^Adenomiose 1$/i,'Adenomiose').replace(/Leiomioma endocavitário/gi,'Leiomioma 4').replace(/Leiomioma pediculado/gi,'Leiomioma 5');
+  }
+  function vincularUtero(lesao) {
+    if (lesao.dataset.nome === 'Ceco, apêndice e íleo terminal') { delete lesao.dataset.uteroX; delete lesao.dataset.uteroY; return; }
+
+    const vista=lesao.closest('[data-camada-editor]')?.dataset.camadaEditor || vistaAtiva;
+    const p=uteroDaVista(vista)?.vincular(Number(lesao.dataset.x),Number(lesao.dataset.y));
+    if(p){lesao.dataset.uteroX=String(p.x);lesao.dataset.uteroY=String(p.y)}
+    else {delete lesao.dataset.uteroX;delete lesao.dataset.uteroY;}
+  }
+  function uteroDaVista(vista) { return vista==='coronal'?window.endomapaUteroCoronal:vista==='sagital'?window.endomapaUtero:null; }
+  function orgaosDaVista(vista) { return window.endomapaOrgaos?.paraVista?.(vista)||(vista==='coronal'?window.endomapaOrgaos:null); }
+  function fotografarOrgaos(vista) { return window.endocartaFalhaPeritoneal.fotografar(vista)||window.endomapaParede?.fotografar(vista)||window.endomapaUteroCoronal?.fotografar(vista)||window.endomapaTubas?.fotografar(vista)||window.endomapaUtero?.fotografar(vista)||orgaosDaVista(vista)?.fotografar(vista); }
+  window.addEventListener('endomapa:movimentar-parede',()=>{ativarVista('parede-abdominal');definirCaneta(null);controles.hidden=true;});
+  window.addEventListener('endomapa:alterar-tubas',()=>{definirCaneta(null);controles.hidden=true;});
+  window.addEventListener('endomapa:movimentar-utero',evento=>{
+    const vista=evento.detail?.vista||'sagital';
+    ativarVista(vista);definirCaneta(null);controles.hidden=true;
+    document.querySelectorAll(`[data-camada-editor="${vista}"] .lesao-editavel`).forEach(vincularUtero);
+    mostrar('Arraste o corpo do útero. Toque novamente em Movimentar útero para voltar a ajustar lesões.');
+  });
+  window.addEventListener('endomapa:utero-movido',evento=>{
+    const vista=evento.detail?.vista||'sagital',w=vista==='coronal'?1086:1087,h=vista==='coronal'?1448:1447;
+    const variacao = Number(evento.detail?.depois) - Number(evento.detail?.antes);
+    document.querySelectorAll(`[data-camada-editor="${vista}"] .lesao-editavel`).forEach(l=>{
+      if(l.dataset.uteroX===undefined)return;
+      const p=uteroDaVista(vista).posicao(Number(l.dataset.uteroX),Number(l.dataset.uteroY));
+      if(!p)return;l.dataset.x=String(limitar(p.x*100/w,0,100));l.dataset.y=String(limitar(p.y*100/h,0,100));
+      if(vista==='sagital'&&Number.isFinite(variacao)&&/^DIU\b/.test(l.dataset.nome||'')){
+        l.dataset.giro=String(window.endomapaUtero.orientar(Number(l.dataset.uteroX),Number(l.dataset.uteroY),Number(l.dataset.giro),evento.detail.antes,evento.detail.depois));
+      }
+      atualizarVisual(l);atualizarRotuloDeMedidas(l);
+    });
+  });
+  window.addEventListener('endomapa:movimentar-ovarios', evento => {
+    const vista=evento.detail?.vista||'coronal';
+    ativarVista(vista); definirCaneta(null); controles.hidden = true;
+    document.querySelectorAll(`[data-camada-editor="${vista}"] .lesao-editavel`).forEach(l => {
+      if (l.dataset.nome !== 'Ceco, apêndice e íleo terminal' && !l.dataset.orgao) l.dataset.orgao = orgaosDaVista(vista).localizar(Number(l.dataset.x), Number(l.dataset.y)) || '';
+    });
+    mostrar('Arraste um ovário. Toque novamente em Movimentar ovários para voltar a ajustar lesões.');
+  });
+  window.addEventListener('endomapa:ovario-movido', e => {
+    const {lado,antes,depois,vista='coronal'} = e.detail;
+    document.querySelectorAll(`[data-camada-editor="${vista}"] .lesao-editavel`).forEach(l => {
+      if (l.dataset.orgao !== lado) return;
+      l.dataset.x = String(limitar(Number(l.dataset.x)+(depois.x-antes.x)*100/1086,0,100));
+      l.dataset.y = String(limitar(Number(l.dataset.y)+(depois.y-antes.y)*100/1448,0,100));
+      atualizarVisual(l); atualizarRotuloDeMedidas(l);
+    });
+  });
+  function limitar(valor, minimo, maximo) { return Math.min(maximo, Math.max(minimo, valor)); }
+
+  function fotografarLesoes(camadaDaCaptura = camada) {
+    // O desenho e suas máscaras precisam pertencer ao mesmo instante do editor.
+    const fotos = Array.from(camadaDaCaptura.querySelectorAll(".lesao-editavel"), function (lesao) {
+      return { dataset: { ...lesao.dataset }, src: lesao.querySelector("img").src, anotacoesOcultas, unidadeMedidas,
+        estiloRotulo: fotografarEstiloRotulo(lesao, camadaDaCaptura) };
+    });
+    // Cópias também podem ser inseridas no final do DOM; a captura segue a camada visual.
+    fotos.sort((a, b) => Number(b.dataset.ordemCamada === 'tras') - Number(a.dataset.ordemCamada === 'tras'));
+    if (fotos.some(l => l.dataset.ordemCamada === 'tras')) fotos.frenteOrgaos = window.endocartaOrdemLesoes?.fotografar(camadaDaCaptura.dataset.camadaEditor);
+    return fotos;
+  }
+
+  function fotografarEstiloRotulo(lesao, camadaDaCaptura) {
+    const rotulo = camadaDaCaptura.querySelector(`[data-medida-id="${lesao.dataset.id}"]`);
+    if (!rotulo) return null;
+    return fotografarEstilo(rotulo,camadaDaCaptura);
+  }
+
+  function fotografarEstilo(rotulo,camadaDaCaptura){
+    const estilo = getComputedStyle(rotulo);
+    // Vistas ocultas usam a largura da vista visível, sem trocar a tela do usuário.
+    const largura = camadaDaCaptura.getBoundingClientRect().width || camada.getBoundingClientRect().width;
+    return {
+      largura, familia: estilo.fontFamily, peso: estilo.fontWeight,
+      fonte: parseFloat(estilo.fontSize), alturaLinha: parseFloat(estilo.lineHeight),
+      margemX: parseFloat(estilo.paddingLeft), margemY: parseFloat(estilo.paddingTop),
+      raio: parseFloat(estilo.borderTopLeftRadius), cor: estilo.color, fundo: estilo.backgroundColor,
+    };
+  }
+
+  function capturarMontagemEditavel() {
+    const vistas = {};
+    mapasManuais.forEach(mapa => {
+      const vista = mapa.dataset.mapaEditor;
+      vistas[vista] = {
+        anastomoses: window.endocartaAnastomoses.capturar(vista),
+        lados: window.endomapaLados?.ativo(vista),
+        ovarios: orgaosDaVista(vista)?.estado(),
+        ureteres: orgaosDaVista(vista)?.ureteres(),
+        utero: uteroDaVista(vista)?.estado(),
+        tubas: window.endomapaTubas?.estado(vista),
+        parede: vista === 'parede-abdominal' ? window.endomapaParede?.estado() : undefined,
+        falhaPeritoneal: vista === vistaFalha ? window.endocartaFalhaPeritoneal.estado() : undefined,
+        lesoes: fotografarLesoes(mapa.querySelector('[data-camada-editor]')).map(lesao => {
+          const dados = { ...lesao.dataset }; delete dados.id;
+          return { src: new URL(lesao.src, document.baseURI).pathname.replace(/^\//, ''), dados };
+        }),
+        tracos: JSON.parse(JSON.stringify(canetas.get(vista).tracos)),
+      };
+    });
+    return { versao: 1, histerectomia: window.endocartaHisterectomias.capturar(), especialSagital: incluirSagital.checked, documento: documento?.capturar(), escalaCinza: Boolean(opcaoEscalaCinza?.checked), transparenciaCinza: obterTransparenciaCinza(), escolha: document.querySelector('input[name="vistas-editor"]:checked')?.value || 'coronal', especial: document.querySelector('[data-mapa-especial]').value==='malformacoes-mullerianas' ? window.endocartaMullerianas.vista() : document.querySelector('[data-mapa-especial]').value, hidrosalpinge: document.querySelector('[data-lado-hidrosalpinge]')?.value || 'hidrosalpinge-direita', ativa: vistaAtiva, vistas };
+  }
+
+  function validarMontagemEditavel(montagem) {
+    // O histórico guarda o caminho sem a versão de cache. Compara no mesmo formato,
+    // somente contra imagens conhecidas; ao reabrir usa a URL atual da biblioteca.
+    documento?.validar(montagem?.documento);
+    const modelos = new Map(Array.from(document.querySelectorAll('[data-modelo]'), botao => [new URL(botao.dataset.modelo, document.baseURI).pathname.replace(/^\//, ''), botao.dataset]));
+    const modeloParede = modelos.get('assets/lesoes/endometrioma-parede-v3.png');
+    if (modeloParede) modelos.set('assets/lesoes/endometrioma-parede-v2.png', {...modeloParede,modelo:'assets/lesoes/endometrioma-parede-v2.png'});
+    document.querySelectorAll('[data-modelo-sagital]').forEach(botao => {
+      const d = botao.dataset;
+      modelos.set(new URL(d.modeloSagital, document.baseURI).pathname.replace(/^\//, ''), {...d, modelo:d.modeloSagital, proporcao:d.proporcaoSagital});
+    });
+    const ids = mapasManuais.map(m => m.dataset.mapaEditor);
+    const especiais = Array.from(document.querySelector('[data-mapa-especial]').options, o => o.value);
+    especiais.push(...window.endocartaMullerianas.modelos.map(m=>m.id));
+    especiais.splice(especiais.indexOf('malformacoes-mullerianas'),1);
+    especiais.push('utero-retrofletido'); // Compatibilidade com montagens anteriores.
+    const falhar = () => { throw new Error('Esta montagem contém dados incompatíveis. O mapa aberto foi preservado.'); };
+    if (montagem?.versao !== 1 || !montagem.vistas || !['coronal','sagital','ambas','especiais'].includes(montagem.escolha) || !especiais.includes(montagem.especial) || !ids.includes(montagem.ativa)) falhar();
+    window.endocartaHisterectomias.validar(montagem.histerectomia);
+    const lados = ['hidrosalpinge-direita','hidrosalpinge-esquerda','hidrosalpinge-bilateral'];
+    if (montagem.escalaCinza !== undefined && typeof montagem.escalaCinza !== 'boolean') falhar();
+    if (montagem.transparenciaCinza !== undefined && (!Number.isInteger(montagem.transparenciaCinza) || montagem.transparenciaCinza < 0 || montagem.transparenciaCinza > 100)) falhar();
+    if (montagem.especialSagital !== undefined && typeof montagem.especialSagital !== 'boolean') falhar();
+    if (montagem.hidrosalpinge !== undefined && !lados.includes(montagem.hidrosalpinge)) falhar();
+    if (montagem.especial === 'hidrosalpinge' && !lados.includes(montagem.hidrosalpinge)) falhar();
+    // Montagens anteriores à hidrosalpinge não possuem as três novas vistas.
+    const vistas = { ...montagem.vistas };
+    for (const id of ids.filter(id => id.startsWith("mulleriana-"))) if (!Object.hasOwn(vistas,id)) vistas[id]={lesoes:[],tracos:[]};
+    for (const modelo of window.endocartaHisterectomias.modelos) if (!Object.hasOwn(vistas, modelo.id)) vistas[modelo.id] = {lesoes:[],tracos:[]};
+    // Mapas salvos antes do mapa abdominal continuam abrindo sem esta vista.
+    if (!Object.hasOwn(vistas, 'ceco-apendice-ileo-diafragma')) vistas['ceco-apendice-ileo-diafragma'] = {lesoes:[],tracos:[]};
+    if (!Object.hasOwn(vistas, 'parede-abdominal')) vistas['parede-abdominal'] = {lesoes:[],tracos:[]};
+    if (!Object.hasOwn(vistas, vistaFalha)) vistas[vistaFalha] = {lesoes:[],tracos:[]};
+    window.endocartaFalhaPeritoneal.validar(vistas[vistaFalha].falhaPeritoneal);
+    window.endomapaParede?.validar(vistas['parede-abdominal']?.parede);
+    for (const lado of lados) if (!Object.hasOwn(vistas, lado)) vistas[lado] = { lesoes: [], tracos: [] };
+    // Valida tudo antes de remover a montagem aberta. Fontes vêm somente da biblioteca.
+    for (const id of ids) {
+      const vista = vistas[id];
+      window.endocartaAnastomoses.validar(id,vista?.anastomoses);
+      if (vista?.lados !== undefined && typeof vista.lados !== 'boolean') falhar();
+      orgaosDaVista(id)?.validar(vista?.ovarios);
+      if (orgaosDaVista(id) && vista?.ureteres !== undefined && typeof vista.ureteres !== 'boolean') falhar();
+      uteroDaVista(id)?.validar(vista?.utero);
+      window.endomapaTubas?.validar(id,vista?.tubas);
+      if (!vista || !Array.isArray(vista.lesoes) || vista.lesoes.length > 500 || !Array.isArray(vista.tracos) || vista.tracos.length > 2000) falhar();
+      vista.lesoes.forEach(l => {
+        if (!modelos.has(l.src) || !l.dados) falhar();
+        if (l.dados.apagamentos !== undefined) {
+          let pontos; try { pontos = JSON.parse(l.dados.apagamentos); } catch { falhar(); }
+          if (!Array.isArray(pontos) || pontos.length > 100000 || pontos.some(p => !Array.isArray(p) || p.length !== 4 || p.some(n => !Number.isFinite(n) || Math.abs(n) > 10000) || p[2] <= 0 || p[3] <= 0)) falhar();
+        }
+        for(const c of camposIntestinais){
+          const v=l.dados[c];if(v===undefined)continue;
+          if(typeof v!=='string'||v.length>40)falhar();
+          if(c==='profundidadeParietal'){if(!profundidadesIntestinais.includes(v))falhar();}
+          else if(v&&(!numeroIntestinal(v)||Number(v.replace(',','.'))<0||(c==='extensaoCircunferencial'&&Number(v.replace(',','.'))>100)))falhar();
+        }
+        if (l.dados.figo !== undefined && (typeof l.dados.figo !== 'string' || !/^(?:[0-8]|2-5)?$/.test(l.dados.figo))) falhar();
+        if(l.dados.paredePar!==undefined&&(id!=='parede-abdominal'||!/^assets\/lesoes\/endometrioma-parede-v[23]\.png$/.test(l.src)||typeof l.dados.paredePar!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(l.dados.paredePar)))falhar();
+        if (l.dados.orgao !== undefined && !['','esquerdo','direito'].includes(l.dados.orgao)) falhar();
+        if (l.dados.uteroX !== undefined || l.dados.uteroY !== undefined) {
+          if(!['sagital','coronal'].includes(id)||!Number.isFinite(Number(l.dados.uteroX))||!Number.isFinite(Number(l.dados.uteroY))||Number(l.dados.uteroX)<0||Number(l.dados.uteroX)>1087||Number(l.dados.uteroY)<0||Number(l.dados.uteroY)>1447) falhar();
+        }
+        const istmocele=l.src==='assets/lesoes/istmocele-v9.png';
+        if(istmocele&&!ehVistaSagital(id))falhar();
+        for(const c of ['medida4','medida5'])if(l.dados[c]!==undefined&&(typeof l.dados[c]!=='string'||l.dados[c].length>40))falhar();
+        for (const [campo,min,max] of [['x',0,100],['y',0,100],['medidaX',0,100],['medidaY',0,100],['tamanho',5,250],['giro',-180,180],['eixoX',istmocele?5:10,istmocele?400:300],['eixoY',istmocele?5:10,istmocele?400:300]]) {
+          if (!Number.isFinite(Number(l.dados[campo])) || Number(l.dados[campo]) < min || Number(l.dados[campo]) > max) falhar();
+        }
+        for (const campo of ['nomeNoMapa','medida1','medida2','medida3']) if (typeof l.dados[campo] !== 'string' || l.dados[campo].length > 1000) falhar();
+      });
+      vista.tracos.forEach(t => {
+        if (!/^#[a-f0-9]{6}$/i.test(t.cor) || !Number.isFinite(t.largura) || t.largura < 1 || t.largura > 30 || !Array.isArray(t.pontos) || !t.pontos.length || t.pontos.length > 100000) falhar();
+        if (t.pontos.some(p => !Array.isArray(p) || p.length !== 2 || p.some(n => !Number.isFinite(n) || n < 0 || n > 1))) falhar();
+      });
+    }
+    const parede=vistas['parede-abdominal'],pares=parede.lesoes.map(l=>l.dados.paredePar).filter(Boolean),axiais=[parede.parede?.axial,...(parede.parede?.axiais||[])].filter(a=>a?.parId).map(a=>a.parId);
+    if(new Set(pares).size!==pares.length||pares.length!==axiais.length||pares.some(id=>!axiais.includes(id)))falhar();
+    return { modelos, ids, vistas };
+  }
+
+  function restaurarMontagemEditavel(montagem) {
+    if (exportacaoEmAndamento) throw new Error('Aguarde a exportação terminar.');
+    const { modelos, ids, vistas } = validarMontagemEditavel(montagem);
+    window.endocartaAnastomoses.restaurar(vistas);
+    restaurandoMontagem=true;
+    try {
+    window.endomapaLados?.restaurar(Object.fromEntries(ids.map(id => [id, vistas[id].lados])));
+    if(window.endomapaOrgaos?.restaurarTodas)window.endomapaOrgaos.restaurarTodas(vistas);
+    else window.endomapaOrgaos?.restaurar(vistas.coronal.ovarios,vistas.coronal.ureteres);
+    window.endomapaUtero?.restaurar(vistas.sagital.utero);
+    window.endomapaUteroCoronal?.restaurar(vistas.coronal.utero);
+    window.endomapaParede?.restaurar(vistas['parede-abdominal'].parede);
+    window.endocartaFalhaPeritoneal.restaurar(vistas[vistaFalha].falhaPeritoneal);
+    window.endomapaTubas?.restaurarTodas(vistas).catch(erro=>mostrar(erro.message));
+    if (opcaoEscalaCinza) opcaoEscalaCinza.checked = montagem.escalaCinza === true;
+    if (controleTransparenciaCinza) controleTransparenciaCinza.value = String(montagem.transparenciaCinza ?? 0);
+    atualizarEscalaCinza();
+    definirCaneta(null);
+    selecionada = null; selecoesPorVista.clear(); imagemCopiada = null;
+    mapasManuais.forEach(mapa => {
+      mapa.querySelector('[data-camada-editor]').replaceChildren();
+      const c = canetas.get(mapa.dataset.mapaEditor); c.limparBorracha(); c.tracos = []; c.atualizar(); redesenharCaneta(c);
+    });
+    ids.forEach(id => {
+      aplicarVistasManuais(id);
+      vistas[id].lesoes.forEach(l => {
+        const modelo = modelos.get(l.src);
+        const dados = {};
+        if (l.dados.apagamentos !== undefined) dados.apagamentos = l.dados.apagamentos;
+        if(l.dados.paredePar!==undefined)dados.paredePar=l.dados.paredePar;
+        if (['frente','tras'].includes(l.dados.ordemCamada)) dados.ordemCamada = l.dados.ordemCamada;
+        if (l.dados.orgao !== undefined) dados.orgao = l.dados.orgao;
+        if(l.dados.uteroX!==undefined){dados.uteroX=l.dados.uteroX;dados.uteroY=l.dados.uteroY;}
+        for (const campo of ['x','y','medidaX','medidaY','tamanho','giro','eixoX','eixoY','nomeNoMapa','medida1','medida2','medida3']) dados[campo] = String(l.dados[campo]);
+        for(const c of ['medida4','medida5'])if(l.dados[c]!==undefined)dados[c]=l.dados[c];
+        for(const c of camposIntestinais)if(l.dados[c]!==undefined)dados[c]=l.dados[c];
+        if (l.dados.figo !== undefined) dados.figo = l.dados.figo;
+        adicionarLesao(modelo.modelo, modelo.nome, modelo.proporcao, modelo.semRecorte, modelo.tamanhoInicial, modelo.giroInicial, modelo.tamanhoMinimo, dados);
+      });
+      const c = canetas.get(id); c.tracos = JSON.parse(JSON.stringify(vistas[id].tracos)); redesenharCaneta(c); c.atualizar();
+    });
+    documento?.restaurar(montagem.documento);
+    const seletorEspecial=document.querySelector('[data-mapa-especial]');
+    if(montagem.especial==='utero-retrofletido'&&!seletorEspecial.querySelector('[value="utero-retrofletido"]')) {
+      const legado=document.createElement('option');legado.value='utero-retrofletido';
+      legado.textContent='Útero retrofletido (mapa salvo)';legado.hidden=true;legado.disabled=true;seletorEspecial.append(legado);
+    }
+    if (window.endocartaMullerianas.selecionar(montagem.especial)) seletorEspecial.value='malformacoes-mullerianas';
+    else seletorEspecial.value = montagem.especial;
+    window.endocartaHisterectomias.restaurar(montagem.histerectomia);
+    const ladoHidrosalpinge = document.querySelector('[data-lado-hidrosalpinge]');
+    if (ladoHidrosalpinge) ladoHidrosalpinge.value = montagem.hidrosalpinge || 'hidrosalpinge-direita';
+    incluirSagital.checked = montagem.especialSagital === true;
+    document.querySelector(`input[name="vistas-editor"][value="${montagem.escolha}"]`).checked = true;
+    aplicarVistasManuais(montagem.escolha); ativarVista(montagem.ativa);
+    controles.hidden = !selecionada;
+    mostrar('Montagem aberta. Você pode continuar editando.');
+    } finally {restaurandoMontagem=false; atualizarAlcasDiretas(); window.endocartaAtualizarLogoCoronal?.();}
+  }
+
+  function vistaTemConteudo() {
+    return !(!window.endocartaAnastomoses.tem(vistaAtiva) && !camada.querySelector(".lesao-editavel") && !canetas.get(vistaAtiva)?.tracos.length && !documento?.temTexto(vistaAtiva) && !orgaosDaVista(vistaAtiva)?.alterado(vistaAtiva) && !window.endomapaUtero?.alterado(vistaAtiva) && !window.endomapaUteroCoronal?.alterado(vistaAtiva) && !window.endomapaTubas?.alterado(vistaAtiva) && vistaAtiva !== 'parede-abdominal' && vistaAtiva !== vistaFalha);
+  }
+
+  async function copiarMontagemManual() {
+    if (exportacaoEmAndamento || window.endomapaHistoricoManual?.ocupado()) return;
+    estadoMapa.hidden = false;
+    if (!vistaTemConteudo()) {
+      estadoMapa.textContent = `Adicione pelo menos uma lesão, um texto ou um desenho à vista ${nomeDaVista(vistaAtiva)} antes de copiar a montagem.`;
+      return;
+    }
+    if (!window.endocartaExportacoes?.copiar) {
+      estadoMapa.textContent = 'Não foi possível carregar o controle de cópia. Atualize a página e tente novamente.';
+      return;
+    }
+    const divulgacao = podeExportarDivulgacao && Boolean(exportarDivulgacao?.checked);
+    definirExportacaoEmAndamento(true);
+    estadoMapa.textContent = 'Preparando e registrando o mapa para copiar…';
+    try {
+      const registro = await window.endocartaExportacoes.copiar(async () => {
+        const imagem = await capturarMapa({ formato: 'image/png', divulgacao });
+        const bytes = Uint8Array.from(atob(imagem.split(',')[1]), caractere => caractere.charCodeAt(0));
+        return new Blob([bytes], { type: 'image/png' });
+      });
+      estadoMapa.textContent = 'Mapa copiado com sucesso! Cole como imagem no seu laudo ou em outro aplicativo compatível.';
+      if (!registro.acionamentoConfirmado) estadoMapa.textContent += ' O mapa foi registrado, mas a confirmação da cópia está pendente.';
+    } catch (erro) {
+      estadoMapa.textContent = erro.message || 'Não foi possível copiar o mapa. Sua montagem continua no editor.';
+    } finally {
+      definirExportacaoEmAndamento(false);
+    }
+  }
+
+  async function baixarMontagemManual(formato = 'png') {
+    if (exportacaoEmAndamento) return;
+    const vistaDaCaptura = vistaAtiva;
+    const divulgacao = podeExportarDivulgacao && Boolean(exportarDivulgacao?.checked);
+    estadoMapa.hidden = false;
+    if (!vistaTemConteudo()) {
+      estadoMapa.textContent = `Adicione pelo menos uma lesão, um texto ou um desenho à vista ${nomeDaVista(vistaDaCaptura)} antes de baixar a montagem.`;
+      return;
+    }
+    definirExportacaoEmAndamento(true);
+    estadoMapa.textContent = "Preparando a montagem com os nomes e as medidas…";
+    try {
+      const imagem = await capturarMapa({ formato: `image/${formato}`, qualidade: 0.95, fundoBranco: formato === 'jpeg', divulgacao });
+      const registro = await baixarArquivoRegistrado({ endereco: imagem, nome: `endocarta-${divulgacao ? "divulgacao" : "manual"}-${vistaDaCaptura}.${formato === 'jpeg' ? 'jpg' : 'png'}`, formato, ferramenta: 'mapa' });
+      estadoMapa.hidden = false;
+      estadoMapa.textContent = divulgacao
+        ? `Vista ${nomeDaVista(vistaDaCaptura)} preparada para divulgação, sem logo, marca-d’água e assinatura. Confira o arquivo nos downloads.`
+        : `Vista ${nomeDaVista(vistaDaCaptura)} preparada. Confira o arquivo na pasta de downloads do seu aparelho.`;
+      informarConfirmacaoPendente(registro);
+    } catch (erro) {
+      estadoMapa.hidden = false;
+      estadoMapa.textContent = erro.exportacao ? erro.message : "Não foi possível preparar a montagem. Confira se as imagens carregaram e tente novamente. Seu mapa continua no editor.";
+    } finally {
+      definirExportacaoEmAndamento(false);
+    }
+  }
+
+  async function baixarArquivoRegistrado(opcoes) {
+    if (!window.endocartaExportacoes) {
+      const erro = new Error('Não foi possível carregar o controle de exportação. O arquivo não foi liberado. Sua montagem continua aberta; confira a conexão e tente novamente.');
+      erro.exportacao = true;
+      throw erro;
+    }
+    estadoMapa.textContent = 'Confirmando o registro para liberar o arquivo…';
+    return window.endocartaExportacoes.baixar(opcoes);
+  }
+
+  function informarConfirmacaoPendente(registro) {
+    if (!registro.acionamentoConfirmado) estadoMapa.textContent += ' O arquivo foi liberado com registro, mas a confirmação de acionamento está pendente. Confira os downloads antes de tentar novamente.';
+  }
+
+  function definirExportacaoEmAndamento(ocupado) {
+    exportacaoEmAndamento = ocupado;
+    if (botaoBaixar) botaoBaixar.disabled = ocupado;
+    if (botaoCopiar) botaoCopiar.disabled = ocupado;
+    if (botaoJpeg) botaoJpeg.disabled = ocupado;
+    if (botaoPdf) botaoPdf.disabled = ocupado;
+    if (exportarDivulgacao) exportarDivulgacao.disabled = ocupado;
+    if (opcaoEscalaCinza) opcaoEscalaCinza.disabled = ocupado;
+    if (controleTransparenciaCinza) controleTransparenciaCinza.disabled = ocupado || !opcaoEscalaCinza?.checked;
+  }
+
+  function obterFonteDaBase(camadaDaCaptura = camada, divulgacao = false) {
+    const mapa = camadaDaCaptura.closest("[data-mapa-editor]");
+    const base = mapa?.querySelector("[data-mapa-base], :scope > img");
+    if (divulgacao) {
+      // Não usar a base da clínica como alternativa se faltar a versão neutra.
+      if (!base?.dataset.srcVisitante) throw new Error("Base neutra indisponível para divulgação.");
+      return base.dataset.srcVisitante;
+    }
+    return base?.src || "assets/mapa-base-coronal.png";
+  }
+
+  function fotografarAssinatura(camadaDaCaptura = camada) {
+    window.endocartaAtualizarLogoCoronal?.();
+    const assinatura = camadaDaCaptura.closest("[data-mapa-editor]")?.querySelector("[data-assinatura-manual]");
+    if (!assinatura || assinatura.hidden) return null;
+    const copia = document.createElement("canvas");
+    copia.width = assinatura.width;
+    copia.height = assinatura.height;
+    copia.getContext("2d").drawImage(assinatura, 0, 0);
+    return copia;
+  }
+
+  async function baixarPdfManual() {
+    if (window.endomapaTubas?.ocupado()) { mostrar('Aguarde o preparo das tubas.'); return; }
+    if (exportacaoEmAndamento) return;
+    if (window.endomapaHistoricoManual?.ocupado()) return;
+    const escalaCinza = Boolean(opcaoEscalaCinza?.checked);
+    const transparenciaCinza = obterTransparenciaCinza();
+    const divulgacao = podeExportarDivulgacao && Boolean(exportarDivulgacao?.checked);
+    const opcaoVistas = document.querySelector('input[name="vistas-editor"]:checked')?.value || vistaAtiva;
+    const vistas = vistasDaEscolha(opcaoVistas);
+    const escolha = vistas.length === 2 && opcaoVistas === 'especiais' ? `${vistas[0]}-sagital` : resolverVista(opcaoVistas);
+    estadoMapa.hidden = false;
+    definirExportacaoEmAndamento(true);
+    estadoMapa.textContent = "Preparando o PDF A4 com os nomes e as medidas…";
+    try {
+      // Todas as páginas conservam base, lesões e textos do instante do clique.
+      // Não é preciso trocar a vista ativa nem alterar a montagem do usuário.
+      const capturas = vistas.map(function (vista) {
+        const mapa = mapasManuais.find(function (item) { return item.dataset.mapaEditor === vista; });
+        const camadaDaCaptura = mapa.querySelector("[data-camada-editor]");
+        return { vista, rotulosAnastomoses:window.endocartaAnastomoses.capturarRotulos(vista), anastomoses: window.endocartaAnastomoses.capturar(vista), orgaos: fotografarOrgaos(vista), documento: documento?.capturar(true), base: obterFonteDaBase(camadaDaCaptura, divulgacao), assinatura: divulgacao ? null : fotografarAssinatura(camadaDaCaptura), lesoes: fotografarLesoes(camadaDaCaptura), caneta: fotografarCaneta(camadaDaCaptura) };
+      });
+      if (!capturas.some(function (captura) { return captura.anastomoses.length || captura.lesoes.length || captura.orgaos || captura.caneta || captura.documento?.textos[captura.vista]?.some(t => t.texto.trim()); })) {
+        estadoMapa.textContent = "Adicione pelo menos uma lesão, um texto ou um desenho às vistas selecionadas antes de gerar o PDF.";
+        return;
+      }
+      const paginas = [];
+      for (const captura of capturas) {
+        const { canvas } = await renderizarMontagem(captura.lesoes, { anastomoses: captura.anastomoses, escalaCinza, transparenciaCinza, folhaAbdome: window.endocartaFolhaAbdome.aceita(captura.vista) }, false, captura.base, captura.assinatura, captura.caneta, captura.orgaos);
+        desenharRotulos(canvas.getContext("2d"), canvas, captura.lesoes);
+        desenharRotulos(canvas.getContext("2d"), canvas, captura.rotulosAnastomoses);
+        if (captura.caneta) canvas.getContext("2d").drawImage(captura.caneta, 0, 0, canvas.width, canvas.height);
+        paginas.push({ vista: captura.vista, canvas: documento?.compor(canvas, captura.documento, captura.vista, c => finalizarFolha(c, captura.vista, captura.assinatura)) || finalizarFolha(canvas, captura.vista, captura.assinatura) });
+      }
+      const arquivo = window.endomapaGerarPdfA4(paginas);
+      const endereco = URL.createObjectURL(arquivo);
+      let registro;
+      try {
+        registro = await baixarArquivoRegistrado({ endereco, nome: `endocarta-${divulgacao ? "divulgacao" : "manual"}-${escolha}-a4.pdf`, formato: 'pdf', ferramenta: 'mapa' });
+      } finally {
+        // O aparelho precisa de tempo para abrir ou salvar o arquivo antes da liberação.
+        window.setTimeout(function () { URL.revokeObjectURL(endereco); }, 60000);
+      }
+      estadoMapa.hidden = false;
+      estadoMapa.textContent = divulgacao
+        ? `PDF A4 para divulgação preparado com ${paginas.length === 2 ? "duas páginas" : "uma página"}, sem logo, marca-d’água e assinatura.`
+        : `PDF A4 preparado com ${paginas.length === 2 ? "duas páginas" : "uma página"}. Salve o arquivo para imprimir em papel A4.`;
+      informarConfirmacaoPendente(registro);
+    } catch (erro) {
+      estadoMapa.hidden = false;
+      estadoMapa.textContent = erro.historico || erro.exportacao ? erro.message : "Não foi possível preparar o PDF. Confira se as imagens carregaram e tente novamente. Seu mapa continua no editor.";
+    } finally {
+      definirExportacaoEmAndamento(false);
+    }
+  }
+
+  function finalizarFolha(canvas, vista, assinatura) {
+    if (!window.endocartaFolhaAbdome.aceita(vista)) return canvas;
+    const folha = window.endocartaFolhaAbdome.compor(canvas);
+    if (assinatura) folha.getContext('2d').drawImage(assinatura, 0, 0, folha.width, folha.height);
+    desenharContatosEndomapa(folha);
+    return folha;
+  }
+
+  async function capturarMapa(opcoes = {}) {
+    opcoes = { ...opcoes, divulgacao: podeExportarDivulgacao && Boolean(opcoes.divulgacao) };
+    const lesoes = fotografarLesoes();
+    const dadosDocumento = documento?.capturar(true);
+    const vistaDocumento = vistaAtiva;
+    const rotulosAnastomoses=window.endocartaAnastomoses.capturarRotulos(vistaDocumento);
+    const assinaturaCapturada = opcoes.divulgacao ? null : fotografarAssinatura();
+    opcoes.folhaAbdome = window.endocartaFolhaAbdome.aceita(vistaDocumento);
+    let { canvas, caneta } = await renderizarMontagem(lesoes, opcoes, false,
+      obterFonteDaBase(camada, opcoes.divulgacao), assinaturaCapturada);
+    if (!opcoes.semRotulos) {
+      desenharRotulos(canvas.getContext("2d"), canvas, lesoes);
+      desenharRotulos(canvas.getContext("2d"), canvas, rotulosAnastomoses);
+    }
+    if (caneta) canvas.getContext("2d").drawImage(caneta, 0, 0, canvas.width, canvas.height);
+    if (!opcoes.semRotulos && documento) canvas = documento.compor(canvas, dadosDocumento, vistaDocumento, c => finalizarFolha(c, vistaDocumento, assinaturaCapturada));
+    else canvas = finalizarFolha(canvas, vistaDocumento, assinaturaCapturada);
+    if (opcoes.fundoBranco) {
+      const contexto = canvas.getContext('2d');
+      contexto.save(); contexto.globalCompositeOperation = 'destination-over';
+      contexto.fillStyle = '#fff'; contexto.fillRect(0, 0, canvas.width, canvas.height); contexto.restore();
+    }
+    return opcoes.formato === "image/png"
+      ? canvas.toDataURL("image/png")
+      : canvas.toDataURL("image/jpeg", opcoes.qualidade ?? 0.9);
+  }
+
+  async function capturarIntegracaoManual(opcoes = {}) {
+    const lesoes = fotografarLesoes();
+    const { canvas, mascaras, caneta } = await renderizarMontagem(lesoes, {}, true);
+    if (caneta) canvas.getContext("2d").drawImage(caneta, 0, 0, canvas.width, canvas.height);
+    const captura = {
+      imagem: canvas.toDataURL("image/png"),
+      largura: canvas.width,
+      altura: canvas.height,
+      lesoes: mascaras,
+    };
+    if (opcoes.comInventario) {
+      captura.inventario = {
+        largura_mapa: canvas.width,
+        altura_mapa: canvas.height,
+        lesoes: lesoes.map(function (lesao, indice) {
+          const geometria = geometriaDaLesao(lesao, canvas.width, canvas.height);
+          const quatroCasas = (numero) => Number(numero.toFixed(4));
+          return {
+            id: `L${indice + 1}`,
+            modelo: identificarModeloDaBiblioteca(lesao.src),
+            x: quatroCasas(geometria.x * 100 / canvas.width),
+            y: quatroCasas(geometria.y * 100 / canvas.height),
+            largura: quatroCasas(geometria.largura * 100 / canvas.width),
+            altura: quatroCasas(geometria.altura * 100 / canvas.height),
+            giro: quatroCasas(Number(lesao.dataset.giro)),
+            recorte: lesao.dataset.semRecorte === "true" ? "alfa" : "elipse",
+          };
+        }),
+      };
+    }
+    return captura;
+  }
+
+  function identificarModeloDaBiblioteca(src) {
+    try {
+      const endereco = new URL(src, document.baseURI);
+      if (endereco.origin !== window.location.origin) return "";
+      const trecho = /^\/assets\/lesoes\/([a-z0-9-]+)\.png$/.exec(endereco.pathname);
+      return trecho ? trecho[1] : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  async function renderizarMontagem(lesoes, opcoes, incluirMascaras = false, fonteBase = obterFonteDaBase(), assinatura = fotografarAssinatura(), caneta = fotografarCaneta(), orgaos = fotografarOrgaos(vistaAtiva)) {
+    const anastomoses = structuredClone(opcoes.anastomoses ?? window.endocartaAnastomoses.capturar(vistaAtiva));
+    if(lesoes.some(l=>l.dataset.nome==='Istmocele'))await window.endocartaIstmocele.pronto;
+    if (window.endomapaTubas?.ocupado()) throw Error('Aguarde o preparo das tubas.');
+    // Fotografa a escolha antes de carregar imagens, inclusive em downloads demorados.
+    const escalaCinza = opcoes.escalaCinza ?? Boolean(opcaoEscalaCinza?.checked);
+    const transparenciaCinza = (opcoes.transparenciaCinza ?? obterTransparenciaCinza()) / 100;
+    await window.endocartaAnastomoses.pronto;
+    const base = await carregarImagem(fonteBase);
+    const canvas = document.createElement("canvas");
+    const geradoMulleriana = fonteBase.includes('malformacoes-harmonizadas/');
+    canvas.width = geradoMulleriana ? 1086 : base.naturalWidth;
+    canvas.height = geradoMulleriana ? 1448 : base.naturalHeight;
+    const contexto = canvas.getContext("2d");
+    contexto.drawImage(base, 0, 0, canvas.width, canvas.height);
+
+    // Ajuste visual da prévia, sem alterar os PNGs aprovados.
+    const paletaMulleriana = {"arqueado": [0.85, 5], "bicorno-bicolo": [0.83, 1], "bicorno": [0.83, 1], "didelfo-obstrucao-direita": [0.7, 3], "didelfo-obstrucao-esquerda": [0.7, -8], "didelfo-septo-completo": [0.68, -12], "didelfo-septo-parcial": [0.68, -10], "didelfo": [0.75, 2], "septado-completo": [0.85, 5], "septado-incompleto": [0.85, 5], "unicorno-comunicante": [0.85, -10], "unicorno-direito": [0.83, 1], "unicorno-esquerdo": [0.65, -7], "unicorno-remanescente-1": [0.8, -6], "unicorno-remanescente-2": [0.9, 0]};
+    const slugMulleriana = /malformacoes\/([^/?]+)\.png/.exec(fonteBase)?.[1];
+    const ajusteMulleriana = paletaMulleriana[slugMulleriana];
+    const matrizesMullerianasV3 = {"malformacoes/unicorno-esquerdo.png": [[1.0671, -0.2618, 0.1947], [0.2757, 0.5661, 0.1581], [0.2908, -0.2538, 0.9629]], "malformacoes/unicorno-comunicante.png": [[1.173, -0.5337, 0.3607], [0.233, 0.5464, 0.2206], [0.2037, -0.1909, 0.9872]], "malformacoes-harmonizadas/didelfo.jpg": [[1.0108, -0.1301, 0.1192], [0.1195, 0.8097, 0.0708], [0.1097, -0.1467, 1.0369]], "malformacoes-harmonizadas/didelfo-vagina-v4.png": [[1.0108, -0.1301, 0.1192], [0.1195, 0.8097, 0.0708], [0.1097, -0.1467, 1.0369]], "malformacoes-harmonizadas/didelfo-septo-completo.jpg": [[0.9339, 0.0503, 0.0158], [-0.0178, 1.0462, -0.0284], [-0.0132, 0.0413, 0.9718]], "malformacoes-harmonizadas/didelfo-septo-parcial.jpg": [[1.0033, -0.34, 0.3367], [0.2466, 0.5152, 0.2383], [0.2138, -0.1084, 0.8947]], "malformacoes-harmonizadas/didelfo-obstrucao-direita.jpg": [[0.9651, 0.008, 0.0268], [0.0608, 0.9536, -0.0144], [0.0767, -0.0914, 1.0147]], "malformacoes-harmonizadas/didelfo-obstrucao-esquerda.jpg": [[0.9615, 0.0383, 0.0002], [-0.0069, 1.0501, -0.0432], [-0.0195, 0.0573, 0.9622]]};
+    const chaveMullerianaV3=Object.keys(matrizesMullerianasV3).find(chave=>fonteBase.includes(chave));
+    const matrizV3=matrizesMullerianasV3[chaveMullerianaV3];
+    if (matrizV3) {
+      const image = contexto.getImageData(0,0,canvas.width,canvas.height), px=image.data;
+      for(let i=0;i<px.length;i+=4){
+        const r=px[i],g=px[i+1],b=px[i+2];
+        for(let k=0;k<3;k++)px[i+k]=matrizV3[k][0]*r+matrizV3[k][1]*g+matrizV3[k][2]*b;
+      }
+      contexto.putImageData(image,0,0);
+    } else if (ajusteMulleriana) {
+      const [sat, graus] = ajusteMulleriana;
+      const t = graus * Math.PI / 180, c = Math.cos(t), u = Math.sin(t);
+      const l = [.213,.715,.072];
+      const U = [[-.213,-.715,.928],[.143,.140,-.283],[-.787,.715,.072]];
+      const S = l.map((_,i)=>l.map((v,j)=>v*(1-sat)+(i===j?sat:0)));
+      const H = l.map((_,i)=>l.map((v,j)=>v+c*((i===j?1:0)-v)+u*U[i][j]));
+      const matrix = H.map(row=>l.map((_,j)=>row.reduce((sum,v,k)=>sum+v*S[k][j],0)));
+      const image = contexto.getImageData(0,0,canvas.width,canvas.height), px=image.data;
+      for(let i=0;i<px.length;i+=4){
+        const r=px[i], g=px[i+1], b=px[i+2];
+        for(let k=0;k<3;k++)px[i+k]=matrix[k][0]*r+matrix[k][1]*g+matrix[k][2]*b;
+      }
+      contexto.putImageData(image,0,0);
+    }
+
+    if (orgaos) contexto.drawImage(orgaos, 0, 0, canvas.width, canvas.height);
+    window.endocartaAnastomoses.compor(canvas, anastomoses);
+    if (escalaCinza || transparenciaCinza > 0) {
+      // Conversão por pixels funciona também em celulares sem filtro de canvas.
+      // Só a base foi desenhada neste instante; as lesões conservam suas cores.
+      const imagem = contexto.getImageData(0, 0, canvas.width, canvas.height);
+      const pixels = imagem.data;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (escalaCinza) {
+          const cinza = Math.round(0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]);
+          pixels[i] = pixels[i + 1] = pixels[i + 2] = cinza;
+        }
+        for (let canal = 0; canal < 3; canal++) {
+          pixels[i + canal] = Math.round(pixels[i + canal] + (255 - pixels[i + canal]) * transparenciaCinza);
+        }
+      }
+      contexto.putImageData(imagem, 0, 0);
+    }
+    if (orgaos?.lesoesParede && !opcoes.semLesoes) contexto.drawImage(orgaos.lesoesParede, 0, 0, canvas.width, canvas.height);
+    if (orgaos?.anotacoesParede) contexto.drawImage(orgaos.anotacoesParede, 0, 0, canvas.width, canvas.height);
+    if (assinatura && !opcoes.folhaAbdome) contexto.drawImage(assinatura, 0, 0, canvas.width, canvas.height);
+    if (!incluirMascaras && !opcoes.folhaAbdome) desenharContatosEndomapa(canvas);
+    const mascaras = [];
+    // Uma única tela reutilizada mantém a rasterização nas coordenadas absolutas
+    // originais. O resultado guarda somente os recortes alfa, nunca a anatomia.
+    const telaMascara = incluirMascaras && lesoes.length ? document.createElement("canvas") : null;
+    if (telaMascara) {
+      telaMascara.width = canvas.width;
+      telaMascara.height = canvas.height;
+    }
+    const contextoMascara = telaMascara?.getContext("2d", { willReadFrequently: true });
+    let frenteDesenhada = false;
+    const desenharFrente = () => {
+      if (!frenteDesenhada && lesoes.frenteOrgaos && !opcoes.semLesoes) contexto.drawImage(lesoes.frenteOrgaos, 0, 0, canvas.width, canvas.height);
+      frenteDesenhada = true;
+    };
+    for (const lesao of opcoes.semLesoes ? [] : lesoes) {
+      if (lesao.dataset.ordemCamada !== 'tras') desenharFrente();
+      const imagem = await carregarImagem(lesao.src);
+      const geometria = geometriaDaLesao(lesao, canvas.width, canvas.height);
+      desenharLesao(contexto, imagem, lesao, geometria, opcoes);
+      if (contextoMascara) {
+        contextoMascara.clearRect(0, 0, canvas.width, canvas.height);
+        desenharLesao(contextoMascara, imagem, lesao, geometria);
+        mascaras.push(recortarAlfa(contextoMascara, geometria, canvas.width, canvas.height));
+      }
+    }
+    desenharFrente();
+    return { canvas, mascaras, caneta };
+  }
+
+  function geometriaDaLesao(lesao, larguraMapa, alturaMapa) {
+    const tamanhoGeral = Number(lesao.dataset.tamanho) / 100;
+    if(lesao.dataset.nome==='Istmocele'){
+      const largura=larguraMapa*.085*tamanhoGeral*Number(lesao.dataset.eixoX)/100;
+      const altura=alturaMapa*.03765625*tamanhoGeral*Number(lesao.dataset.eixoY)/100;
+      const giro=Number(lesao.dataset.giro)*Math.PI/180;
+      return {x:larguraMapa*Number(lesao.dataset.x)/100-.24*largura*Math.cos(giro),y:alturaMapa*Number(lesao.dataset.y)/100-.24*largura*Math.sin(giro),largura,altura,giro};
+    }
+    return {
+      x: larguraMapa * Number(lesao.dataset.x) / 100,
+      y: alturaMapa * Number(lesao.dataset.y) / 100,
+      largura: larguraMapa * 0.13 * tamanhoGeral * Number(lesao.dataset.eixoX) / 100,
+      altura: larguraMapa * 0.13 / Number(lesao.dataset.proporcao || 1.8) * tamanhoGeral * Number(lesao.dataset.eixoY) / 100,
+      giro: Number(lesao.dataset.giro) * Math.PI / 180,
+    };
+  }
+
+  function desenharLesao(contexto, imagem, lesao, geometria, opcoes = {}) {
+    if(lesao.dataset.nome==='Istmocele')imagem=window.endocartaIstmocele.imagem(lesao.dataset)||imagem;
+    if (lesao.dataset.apagamentos) {
+      const recorte = document.createElement('canvas');
+      recorte.width = imagem.naturalWidth || imagem.width; recorte.height = imagem.naturalHeight || imagem.height;
+      const ctx = recorte.getContext('2d'); ctx.drawImage(imagem, 0, 0);
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.drawImage(mascaraBorracha(lesao.dataset.apagamentos, recorte.width, recorte.height), 0, 0);
+      imagem = recorte;
+    }
+    const { x, y, largura, altura, giro } = geometria;
+    contexto.save();
+    contexto.translate(x, y);
+    contexto.rotate(giro);
+    if (lesao.dataset.semRecorte !== "true") {
+      contexto.beginPath();
+      contexto.ellipse(0, 0, largura / 2, altura / 2, 0, 0, Math.PI * 2);
+      contexto.clip();
+    }
+    if (opcoes.miomaIntegradoId === lesao.dataset.id && /^(?:Leio)?mioma/i.test(lesao.dataset.nome)) {
+      // A sombra é isolada em outra camada para preservar até os pixels translúcidos do mioma.
+      const margem = Math.ceil(Math.max(20, largura * 0.35));
+      const sombra = document.createElement("canvas");
+      sombra.width = Math.ceil(largura + 2 * margem);
+      sombra.height = Math.ceil(altura + 2 * margem);
+      const contextoSombra = sombra.getContext("2d");
+      contextoSombra.shadowColor = "rgba(69, 27, 24, 0.72)";
+      contextoSombra.shadowBlur = Math.max(7, largura * 0.14);
+      contextoSombra.shadowOffsetX = Math.max(1, largura * 0.015);
+      contextoSombra.shadowOffsetY = Math.max(2, altura * 0.06);
+      contextoSombra.drawImage(imagem, margem, margem, largura, altura);
+      const mascara = document.createElement("canvas");
+      mascara.width = sombra.width;
+      mascara.height = sombra.height;
+      const contextoMascara = mascara.getContext("2d");
+      contextoMascara.drawImage(imagem, margem, margem, largura, altura);
+      const pixelsSombra = contextoSombra.getImageData(0, 0, sombra.width, sombra.height);
+      const pixelsMascara = contextoMascara.getImageData(0, 0, sombra.width, sombra.height).data;
+      for (let indice = 3; indice < pixelsSombra.data.length; indice += 4) {
+        if (pixelsMascara[indice] > 0) pixelsSombra.data[indice] = 0;
+      }
+      contextoSombra.putImageData(pixelsSombra, 0, 0);
+      contexto.drawImage(sombra, -largura / 2 - margem, -altura / 2 - margem);
+    }
+    contexto.drawImage(imagem, -largura / 2, -altura / 2, largura, altura);
+    contexto.restore();
+  }
+
+  function recortarAlfa(contexto, geometria, larguraMapa, alturaMapa) {
+    const { x, y, largura, altura, giro } = geometria;
+    const raioX = (Math.abs(Math.cos(giro) * largura) + Math.abs(Math.sin(giro) * altura)) / 2;
+    const raioY = (Math.abs(Math.sin(giro) * largura) + Math.abs(Math.cos(giro) * altura)) / 2;
+    // A margem inclui os pixels de suavização de borda antes do recorte exato.
+    const esquerda = limitar(Math.floor(x - raioX) - 2, 0, larguraMapa);
+    const topo = limitar(Math.floor(y - raioY) - 2, 0, alturaMapa);
+    const direita = limitar(Math.ceil(x + raioX) + 2, 0, larguraMapa);
+    const fundo = limitar(Math.ceil(y + raioY) + 2, 0, alturaMapa);
+    const larguraRecorte = direita - esquerda;
+    const alturaRecorte = fundo - topo;
+    const vazia = () => ({ x: 0, y: 0, largura: 0, altura: 0, alfa: new Uint8ClampedArray(0) });
+    if (larguraRecorte <= 0 || alturaRecorte <= 0) return vazia();
+    const pixels = contexto.getImageData(esquerda, topo, larguraRecorte, alturaRecorte).data;
+    let inicioX = larguraRecorte;
+    let inicioY = alturaRecorte;
+    let fimX = -1;
+    let fimY = -1;
+    for (let py = 0; py < alturaRecorte; py++) {
+      for (let px = 0; px < larguraRecorte; px++) {
+        if (!pixels[(py * larguraRecorte + px) * 4 + 3]) continue;
+        inicioX = Math.min(inicioX, px);
+        inicioY = Math.min(inicioY, py);
+        fimX = Math.max(fimX, px);
+        fimY = Math.max(fimY, py);
+      }
+    }
+    if (fimX < 0) return vazia();
+    const larguraAlfa = fimX - inicioX + 1;
+    const alturaAlfa = fimY - inicioY + 1;
+    const alfa = new Uint8ClampedArray(larguraAlfa * alturaAlfa);
+    for (let py = 0; py < alturaAlfa; py++) {
+      for (let px = 0; px < larguraAlfa; px++) {
+        alfa[py * larguraAlfa + px] = pixels[((inicioY + py) * larguraRecorte + inicioX + px) * 4 + 3];
+      }
+    }
+    return { x: esquerda + inicioX, y: topo + inicioY, largura: larguraAlfa, altura: alturaAlfa, alfa };
+  }
+
+  function desenharRotulos(contexto, canvas, lesoes = fotografarLesoes()) {
+    contexto.save();
+    contexto.strokeStyle = "#000";
+    contexto.fillStyle = "#000";
+    contexto.lineWidth = Math.max(1.5, canvas.width / 700);
+    contexto.lineCap = "round";
+    contexto.setLineDash([0, contexto.lineWidth * 3]);
+    contexto.textAlign = "center";
+    contexto.textBaseline = "alphabetic";
+    for (const lesao of lesoes) {
+      const linhas = linhasDoRotulo(lesao, lesoes);
+      if (!linhas.length) continue;
+      const estilo = lesao.estiloRotulo;
+      if (!estilo) continue;
+      const escala = canvas.width / estilo.largura;
+      contexto.font = `${estilo.peso} ${estilo.fonte * escala}px ${estilo.familia}`;
+      const ponta = pontaDaIndicacao(lesao, canvas.width, canvas.height);
+      const inicioX = ponta.x;
+      const inicioY = ponta.y;
+      const fimX = canvas.width * Number(lesao.dataset.medidaX) / 100;
+      const fimY = canvas.height * Number(lesao.dataset.medidaY) / 100;
+      contexto.beginPath();
+      contexto.moveTo(inicioX, inicioY);
+      contexto.lineTo(fimX, fimY);
+      contexto.stroke();
+      contexto.beginPath();
+      contexto.arc(inicioX, inicioY, 3, 0, Math.PI * 2);
+      contexto.fill();
+      const alturaLinha = estilo.alturaLinha * escala;
+      const margemY = estilo.margemY * escala;
+      const larguraTexto = Math.max(...linhas.map((texto) => contexto.measureText(texto).width)) + 2 * estilo.margemX * escala;
+      contexto.fillStyle = estilo.fundo;
+      contexto.beginPath();
+      contexto.roundRect(fimX - larguraTexto / 2, fimY, larguraTexto,
+        alturaLinha * linhas.length + 2 * margemY, estilo.raio * escala);
+      contexto.fill();
+      contexto.fillStyle = estilo.cor;
+      const metrica = contexto.measureText("Mg");
+      const linhaBase = (alturaLinha + metrica.fontBoundingBoxAscent - metrica.fontBoundingBoxDescent) / 2;
+      linhas.forEach((texto, indice) => {
+        contexto.fillText(texto, fimX, fimY + margemY + alturaLinha * indice + linhaBase);
+      });
+      contexto.fillStyle = "#000";
+    }
+    contexto.restore();
+  }
+
+  function carregarImagem(src) {
+    return new Promise(function (resolver, rejeitar) {
+      const imagem = new Image();
+      imagem.onload = function () { resolver(imagem); };
+      imagem.onerror = function () { rejeitar(new Error("Uma imagem do mapa não pôde ser carregada.")); };
+      imagem.src = src;
+    });
+  }
+})();

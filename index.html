@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Endocarta — teste externo de varizes pélvicas</title>
+<style>body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;font:16px Arial;background:#19211c;color:#f5f2e9}header{padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}header strong{font:23px Georgia,serif}header strong span{color:#acbb8d}header p{margin:0;font-size:13px}button{padding:10px;border:1px solid #acbb8d;color:#f5f2e9;background:#28342b;border-radius:8px;cursor:pointer}iframe{display:block;width:100%;max-width:100%;flex:1;min-height:0;height:auto;border:0;margin:auto;background:#19211c}#resultado{font-size:12px;color:#acbb8d}</style>
+<header><strong>Endo<span>carta</span></strong><p>Varizes pélvicas — prévia externa de teste, sem contas.</p><button id="esquerda">Inserir esquerda</button><button id="direita">Inserir direita</button><button id="largura">Alternar celular / computador</button><span id="resultado">Preparando…</span></header>
+<iframe title="Editor de teste do Endocarta"></iframe>
+<script>
+(async()=>{
+ const status=document.querySelector('#resultado'), quadro=document.querySelector('iframe');
+ const mostrarMapa=()=>{const d=quadro.contentDocument,c=d?.querySelector('[data-camada-editor="coronal"]');if(c)c.scrollIntoView({block:'center'});};document.querySelector('#largura').onclick=()=>{quadro.style.width=quadro.style.width==='390px'?'100%':'390px';setTimeout(mostrarMapa,150);};
+ try{
+ const raiz=new URL('editor/',location.href);
+ const resposta=await fetch(new URL('app.html',raiz)); if(!resposta.ok)throw new Error('Editor local não encontrado');
+ const doc=new DOMParser().parseFromString(await resposta.text(),'text/html');
+ const scripts=[...doc.scripts].map(s=>s.getAttribute('src')).filter(Boolean);doc.querySelectorAll('script,base').forEach(e=>e.remove());doc.body.classList.remove('autenticacao-pendente');
+ const base=doc.createElement('base');base.href=raiz.href;doc.head.prepend(base);
+ const politica=doc.createElement('meta');politica.httpEquiv='Content-Security-Policy';politica.content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'";doc.head.prepend(politica); const ambiente=doc.createElement('script');ambiente.textContent='history.replaceState=function(){};';doc.head.append(ambiente);
+ const grupo=doc.createElement('div');grupo.className='par-intestinal';grupo.setAttribute('aria-label','Varizes pélvicas');
+ const lados=[{lado:'esquerda',x:358,y:477,w:188,h:390},{lado:'direita',x:540,y:474,w:206,h:397}];
+ for(const l of lados){
+ const b=doc.createElement('button');b.type='button';b.className='modelo-lesao';
+ const src=new URL('varizes-'+l.lado+'-v25.png',location.href).href;
+ Object.assign(b.dataset,{modelo:src,nome:'Varizes pélvicas '+l.lado,proporcao:String(l.w/l.h),semRecorte:'true',tamanhoInicial:String(l.w/1086/.13*100),tamanhoMinimo:'5',giroInicial:'0',xInicial:String((l.x+l.w/2)/1086*100),yInicial:String((l.y+l.h/2)/1448*100),vistaInicial:'coronal',corteAdenomiose:'coronal'});
+ b.innerHTML='<img src="'+src+'" alt="" style="object-fit:contain;border-radius:0"><span>Varizes pélvicas<br>'+l.lado+'</span>'; grupo.append(b);
+ }
+ const ancora=doc.querySelector('[data-nome="SOMP esquerdo"]');ancora.after(grupo);
+ scripts.slice(scripts.findIndex(s=>s.startsWith('mullerianas-menu.js'))).filter(s=>! /^(historico-manual|fusao-integracao)/.test(s)).forEach(src=>{const s=doc.createElement('script');s.src=src;doc.body.append(s)});
+ const pronto=new Promise(resolve=>quadro.onload=resolve);quadro.srcdoc='<!doctype html>'+doc.documentElement.outerHTML;await pronto;
+ const w=quadro.contentWindow,d=w.document;d.querySelector('[data-tela-alvo="editor-manual"]').click();
+ const escolha=d.querySelector('input[name="vistas-editor"][value="coronal"]');if(escolha){escolha.checked=true;escolha.dispatchEvent(new Event('change',{bubbles:true}));}const coronal=d.querySelector('[data-camada-editor="coronal"]');
+ const btns=[...d.querySelectorAll('[data-modelo]')].filter(b=>b.dataset.nome.startsWith('Varizes pélvicas'));
+ if(btns.length!==2)throw new Error('Dois modelos não localizados');
+ for(const b of btns)b.click(); document.querySelector('#esquerda').onclick=()=>btns[0].click();document.querySelector('#direita').onclick=()=>btns[1].click();
+ const itens=[...coronal.querySelectorAll('.lesao-editavel')].filter(b=>b.dataset.nome.startsWith('Varizes pélvicas'));
+ if(itens.length!==2)throw new Error('Falha na inserção bilateral');
+ await Promise.all(itens.map(i=>i.querySelector('img').decode()));
+ for(let i=0;i<2;i++){const l=lados[i],item=itens[i];if(Math.abs(Number(item.dataset.x)-(l.x+l.w/2)/1086*100)>.02||Math.abs(Number(item.dataset.y)-(l.y+l.h/2)/1448*100)>.02)throw new Error('Posição inicial incorreta');}
+ const montagem=w.endomapaEditorManual.capturar();w.endomapaEditorManual.validar(montagem);
+ const png=await w.endomapaCapturarMapaManual({formato:'image/png',semRotulos:true});if(!png)throw new Error('Falha na captura PNG');
+ status.textContent='Pronto: dois modelos independentes, posição e exportação verificadas.';[...d.querySelectorAll('button')].find(b=>b.textContent.trim()==='Recolher')?.click();setTimeout(mostrarMapa,250);
+ }catch(e){status.textContent='Erro: '+e.message;console.error(e);}
+})();
+</script>
+
+
+
