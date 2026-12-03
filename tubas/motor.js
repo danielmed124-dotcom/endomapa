@@ -3,7 +3,7 @@ window.endomapaCriarTubas=async function(vista,fonte){
  'use strict';
  const M=window.endomapaTubasModelos,config=M.configs[vista],W=1086,H=1448,lados=config.lados;
  const criar=M.canvas,suave=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
- const [original,normalComum,fundo,referencia,fundoMovimento,...recortes]=await Promise.all([fonte,'assets/mapa-base-coronal-aberto-visitante.png?v=vagina-20261202','assets/mapas-especiais/bilateral-cor-v3/ooforectomia-bilateral-neutro.png','assets/tubas/espessamento.png','assets/tubas/fundo-sem-tubas-imagegen-v4.png','assets/tubas/hidrosalpinge-direita-recorte-imagegen.png','assets/tubas/hidrosalpinge-esquerda-recorte-imagegen.png'].map(M.carregar));
+ const [original,normalComum,fundo,referencia,fundoMovimento,...recortes]=await Promise.all([fonte,'assets/mapa-base-coronal-aberto-visitante.png?v=vagina-final-20261202','assets/mapas-especiais/bilateral-cor-v3/ooforectomia-bilateral-neutro.png','assets/tubas/espessamento.png','assets/tubas/fundo-sem-tubas-imagegen-v4.png','assets/tubas/hidrosalpinge-direita-recorte-imagegen.png','assets/tubas/hidrosalpinge-esquerda-recorte-imagegen.png'].map(M.carregar));
  const normal=criar(),ng=normal.getContext('2d');ng.drawImage(original,0,0);
  const areas=config.areas||{direita:{x:656,y:455,w:286,h:452},esquerda:{x:167,y:455,w:269,h:430}};
  // Nos modelos que já abrem dilatados, a remoção troca apenas a região tubária.

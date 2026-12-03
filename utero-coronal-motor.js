@@ -6,7 +6,7 @@ window.endomapaCriarUteroCoronal=async function(canvas){
  const W=1086,H=1448,apoio={x:550,y:700};
  const novo=()=>Object.assign(document.createElement('canvas'),{width:W,height:H});
  const carregar=async src=>{const i=new Image();i.src=src;await i.decode();return i};
- const [original,fundo,semTubas,fundoLimpo,continuacao]=await Promise.all([carregar('assets/mapa-base-coronal-aberto-visitante.png?v=vagina-20261202'),carregar('assets/utero-coronal/fundo-imagegen-v15.png'),carregar('assets/tubas/fundo-sem-tubas-imagegen-v4.png'),carregar('assets/utero-coronal/fundo-imagegen-v11.png'),carregar('assets/utero-coronal/continuacao-bexiga-v16.png')]);
+ const [original,fundo,semTubas,fundoLimpo,continuacao]=await Promise.all([carregar('assets/mapa-base-coronal-aberto-visitante.png?v=vagina-final-20261202'),carregar('assets/utero-coronal/fundo-imagegen-v15.png'),carregar('assets/tubas/fundo-sem-tubas-imagegen-v4.png'),carregar('assets/utero-coronal/fundo-imagegen-v11.png'),carregar('assets/utero-coronal/continuacao-bexiga-v16.png')]);
  const ctx=canvas.getContext('2d'),base=novo();base.getContext('2d').drawImage(original,0,0,W,H);
  const fundoInsercoes=await carregar('assets/utero-coronal/fundo-insercoes-v29.png'),limpezaInsercoes={};
  for(const [lado,x] of [['esquerda',401],['direita',695]]){

@@ -1,3 +1,5 @@
+Representação vaginal coronal padrão — V24 FINAL APROVADA por Daniel: correções de tonalidade uterina, integração do tecido lateral, junção natural com o intestino e sobreposição delicada dos uterossacros. Ambas as bases atualizadas; V11 substituída. Arquivos finais preservados em output/vagina-coronal-20261202/final-aprovada-v24/.
+
 Representação vaginal coronal padrão — V11 aprovada por Daniel em 02/12/2026: canal cervical fino e contínuo até a vagina, fórnices simétricos e paredes laterais regulares sem septo, com coloração integrada ao colo. Alteração localizada nas duas bases atuais (neutra e clínica), demais estruturas e mapas especiais preservados. Testes em 390/1200 px e exportação PNG 1086×1448 passaram. Evidências locais: output/vagina-coronal-20261202/.
 
 Identidade Ana Paula — 29/10/2026: logo original vinculada exclusivamente ao e-mail autenticado apcar@uol.com.br. Assinatura do cadastro atualizada para Dra. Ana Paula Carvalhal Moura, preservando demais campos e contas. Prévia e PDFs colorido/cinza em tests/ana-paula-previa.html; detalhes em docs/ana-paula-20261029.txt.

@@ -63,7 +63,7 @@ window.endocartaLogoCentrusPronta = new Promise((resolve, reject) => {
   baseLogoCentrus.onerror = () => reject(new Error('Não foi possível carregar a logo da clínica.'));
 });
 window.endocartaLogoCentrusPronta.catch(() => {});
-baseLogoCentrus.src = 'assets/mapa-base-coronal-aberto.png?v=vagina-20261202';
+baseLogoCentrus.src = 'assets/mapa-base-coronal-aberto.png?v=vagina-final-20261202';
 
 function logoDoPerfil(perfil) {
   const personalizada=window.endocartaConfiguracoes?.logo(perfil);
