@@ -1,3 +1,5 @@
+05/12/2026 — ACUM aprovada por Daniel e liberação da ACUM e das varizes pélvicas direita e esquerda em todos os 35 mapas selecionáveis. Inserção no mapa aberto; posições no coronal padrão preservadas. Testes locais 390/1200 px: 210 inserções, 70 PNGs, validação das montagens. Publicação autorizada por Daniel; evidências em output/acum-20261205. Sem alteração no banco.
+
 Representação vaginal nos mapas coronais especiais — 26 imagens aprovadas por Daniel e 7 variantes clínicas, com quatro didelfos que já tinham septos preservados. Inclui 7 ooforectomias/hidrossalpinges/Kissing Ovaries, 8 histerectomias e 11 malformações. Continuidade cervical corrigida nas dez müllerianas V4, didelfo sem septo aprovado. Finais e manifesto: output/vagina-coronal-20261202/demais-coronais/final-aprovado-26/.
 
 Representação vaginal coronal padrão — V24 FINAL APROVADA por Daniel: correções de tonalidade uterina, integração do tecido lateral, junção natural com o intestino e sobreposição delicada dos uterossacros. Ambas as bases atualizadas; V11 substituída. Arquivos finais preservados em output/vagina-coronal-20261202/final-aprovada-v24/.

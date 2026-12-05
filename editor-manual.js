@@ -474,7 +474,7 @@
       }
       const total = quantidade ? limitar(Number(quantidade.value) || 1, 1, 19) : 1;
       for (let indice = 0; indice < total; indice++) {
-      const posicaoInicial = posicaoDeInsercao(botao.dataset.nome, ladoAtual, indice, total) || (botao.dataset.vistaInicial === vistaAtiva
+      const posicaoInicial = posicaoDeInsercao(botao.dataset.nome, ladoAtual, indice, total) || ((botao.dataset.vistaInicial === vistaAtiva || /^(ACUM|Varizes pélvicas (esquerda|direita))$/.test(botao.dataset.nome))
         ? { x: botao.dataset.xInicial, y: botao.dataset.yInicial }
         : null);
       adicionarLesao(ehVistaSagital(vistaAtiva) && botao.dataset.modeloSagital || botao.dataset.modelo, botao.dataset.nome, ehVistaSagital(vistaAtiva) && botao.dataset.proporcaoSagital || botao.dataset.proporcao, botao.dataset.semRecorte, botao.dataset.tamanhoInicial, botao.dataset.giroInicial, ehVistaSagital(vistaAtiva) && botao.dataset.modeloSagital ? '5' : botao.dataset.tamanhoMinimo, posicaoInicial);
