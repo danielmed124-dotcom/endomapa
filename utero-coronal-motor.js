@@ -1,12 +1,12 @@
 /* Prévia isolada: anatomia original fixa, recorte uterino independente.
    O fundo foi preparado pela imagegen. Os contornos abaixo são máscaras
    de composição e não desenham ou substituem tecido anatômico. */
-window.endomapaCriarUteroCoronal=async function(canvas){
+window.endomapaCriarUteroCoronal=async function(canvas,fonteBase){
  'use strict';
  const W=1086,H=1448,apoio={x:550,y:700};
  const novo=()=>Object.assign(document.createElement('canvas'),{width:W,height:H});
  const carregar=async src=>{const i=new Image();i.src=src;await i.decode();return i};
- const [original,fundo,semTubas,fundoLimpo,continuacao]=await Promise.all([carregar('assets/mapa-base-coronal-aberto-visitante.png?v=vagina-final-20261202'),carregar('assets/utero-coronal/fundo-imagegen-v15.png'),carregar('assets/tubas/fundo-sem-tubas-imagegen-v4.png'),carregar('assets/utero-coronal/fundo-imagegen-v11.png'),carregar('assets/utero-coronal/continuacao-bexiga-v16.png')]);
+ const [original,fundo,semTubas,fundoLimpo,continuacao]=await Promise.all([carregar(fonteBase||'assets/mapa-base-coronal-aberto-visitante.png?v=vagina-final-20261202'),carregar('assets/utero-coronal/fundo-imagegen-v15.png'),carregar('assets/tubas/fundo-sem-tubas-imagegen-v4.png'),carregar('assets/utero-coronal/fundo-imagegen-v11.png'),carregar('assets/utero-coronal/continuacao-bexiga-v16.png')]);
  const ctx=canvas.getContext('2d'),base=novo();base.getContext('2d').drawImage(original,0,0,W,H);
  const fundoInsercoes=await carregar('assets/utero-coronal/fundo-insercoes-v29.png'),limpezaInsercoes={};
  for(const [lado,x] of [['esquerda',401],['direita',695]]){
@@ -172,5 +172,5 @@ window.endomapaCriarUteroCoronal=async function(canvas){
   if(reutilizar)ctx.drawImage(cacheComposicao.frente,0,0);
  }
  definir(0);
- return {fotografarFrente:()=>deformar((x,y)=>transformar(x,y)),definir,transformar,transformarAnexo,ligar,apoio,estado:()=>({angulo}),base,mascara,juncoes:()=>tubas.map(t=>({lado:t.lado,utero:transformar(t.raiz.x,t.raiz.y),tuba:transformarTuba(t,t.raiz.x,t.raiz.y),fim:transformarTuba(t,t.ponta.x,t.ponta.y),fimOriginal:t.ponta}))};
+ return {ajustarAngulo:a=>{angulo=a},fotografarFrente:()=>deformar((x,y)=>transformar(x,y)),definir,transformar,transformarAnexo,ligar,apoio,estado:()=>({angulo}),base,mascara,juncoes:()=>tubas.map(t=>({lado:t.lado,utero:transformar(t.raiz.x,t.raiz.y),tuba:transformarTuba(t,t.raiz.x,t.raiz.y),fim:transformarTuba(t,t.ponta.x,t.ponta.y),fimOriginal:t.ponta}))};
 };

@@ -705,7 +705,7 @@
     selecionada=null;selecoesPorVista.delete(vistaAtiva);controles.hidden=true;
   });
   window.endomapaCapturarMapaManual = capturarMapa;
-  window.endomapaEditorManual = { capturar: capturarMontagemEditavel, validar: validarMontagemEditavel, restaurar: restaurarMontagemEditavel, ocupado: () => exportacaoEmAndamento || Boolean(window.endomapaTubas?.ocupado()) || Boolean(window.endomapaOrgaos?.ocupado?.()) };
+  window.endomapaEditorManual = { capturar: capturarMontagemEditavel, validar: validarMontagemEditavel, restaurar: restaurarMontagemEditavel, ocupado: () => exportacaoEmAndamento || Boolean(window.endocartaVisualizacaoUtero?.ocupado()) || Boolean(window.endomapaTubas?.ocupado()) || Boolean(window.endomapaOrgaos?.ocupado?.()) };
   window.endomapaCapturarIntegracaoManual = capturarIntegracaoManual;
   window.endomapaAdicionarRotulos = async function (imagem) {
     const lesoes = fotografarLesoes();
@@ -1778,6 +1778,7 @@
   }
 
   async function baixarPdfManual() {
+    await window.endocartaVisualizacaoUtero?.aguardar();
     if (window.endomapaTubas?.ocupado()) { mostrar('Aguarde o preparo das tubas.'); return; }
     if (exportacaoEmAndamento) return;
     if (window.endomapaHistoricoManual?.ocupado()) return;
@@ -1841,6 +1842,7 @@
   }
 
   async function capturarMapa(opcoes = {}) {
+    await window.endocartaVisualizacaoUtero?.aguardar();
     opcoes = { ...opcoes, divulgacao: podeExportarDivulgacao && Boolean(opcoes.divulgacao) };
     const lesoes = fotografarLesoes();
     const dadosDocumento = documento?.capturar(true);
@@ -1869,6 +1871,7 @@
   }
 
   async function capturarIntegracaoManual(opcoes = {}) {
+    await window.endocartaVisualizacaoUtero?.aguardar();
     const lesoes = fotografarLesoes();
     const { canvas, mascaras, caneta } = await renderizarMontagem(lesoes, {}, true);
     if (caneta) canvas.getContext("2d").drawImage(caneta, 0, 0, canvas.width, canvas.height);

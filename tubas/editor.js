@@ -191,6 +191,7 @@
    }
    return {limpeza:partes.limpeza,frente,removidas:Object.keys(e.estado).filter(l=>e.estado[l].removida)};
   },
+  async prepararFonte(v,url){const e=entradas.get(v);e.fontes ||= new Map();if(e.motor&&!e.fontes.has(e.fonte))e.fontes.set(e.fonte,Promise.resolve(e.motor));if(!e.fontes.has(url))e.fontes.set(url,window.endomapaCriarTubas(v,url).catch(err=>{e.fontes.delete(url);throw err}));const m=await e.fontes.get(url);return ()=>{e.fonte=url;e.motor=m;e.faixasCombinacao=null;e.malhasCombinacao=null;renderizar(e)}},
   preparar:async v=>preparar(entradas.get(v))
  };
  for(const tipo of ['endomapa:ovario-movido','endomapa:orgaos-redesenhados'])window.addEventListener(tipo,ev=>{const e=entradas.get(ev.detail?.vista||'coronal');if(e?.motor)renderizar(e);else if(e&&ativo(e))preparar(e).catch(()=>{})});

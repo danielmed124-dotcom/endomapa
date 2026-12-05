@@ -11,10 +11,10 @@
   barra.append(acoes);
   const botao=acoes.querySelector('[data-movimentar-ovarios]'),restaurar=acoes.querySelector('[data-restaurar-ovarios]'),botaoUreteres=acoes.querySelector('[data-inserir-ureteres]');
   const histerectomia=vista.startsWith('histerectomia-');if(histerectomia)botaoUreteres.hidden=true;
-  const tela=Object.assign(document.createElement('canvas'),{width:1086,height:1448,className:'mapa-editor__orgaos'});desenho.querySelector('[data-mapa-base]').after(tela);
+  let tela=Object.assign(document.createElement('canvas'),{width:1086,height:1448,className:'mapa-editor__orgaos'});desenho.querySelector('[data-mapa-base]').after(tela);
   const toque=document.createElement('div');toque.className='mapa-editor__orgaos-toque';toque.hidden=true;toque.tabIndex=0;
   toque.setAttribute('aria-label','Arraste o ovário para movê-lo. As setas movem o último ovário selecionado.');desenho.append(toque);
-  let motor,ativo=false,arraste=null,selecionado=lados[0],conta,pendente,ureteres=false,ureteresCarregados=false,carregando=false,preparo,preparoUreteres;
+  const fontes=new Map();let urlAtual;let motor,ativo=false,arraste=null,selecionado=lados[0],conta,pendente,ureteres=false,ureteresCarregados=false,carregando=false,preparo,preparoUreteres;
   const estado=()=>motor?.estado()||structuredClone(pendente||vazio());
   const ocupado=()=>window.endomapaEditorManual?.ocupado()||window.endomapaHistoricoManual?.ocupado();
   const notificar=()=>window.dispatchEvent(new CustomEvent('endomapa:orgaos-redesenhados',{detail:{vista}}));
@@ -34,6 +34,7 @@
   }
   function iniciarUreteres(){if(!preparoUreteres)preparoUreteres=iniciar().then(m=>m?.ureteresProntos).then(()=>{if(!motor)return;ureteresCarregados=true;botaoUreteres.disabled=false;notificar()}).catch(()=>{preparoUreteres=null;botaoUreteres.title='Não foi possível carregar os ureteres. Recarregue a página.'});return preparoUreteres}
   const api={vista,lados,
+   async prepararFonte(url){if(!urlAtual){await iniciarUreteres();urlAtual=mapa.querySelector("[data-mapa-base]").dataset.srcVisitante;fontes.set(urlAtual,Promise.resolve({c:tela,m:motor}))}if(!fontes.has(url)){const c=Object.assign(document.createElement("canvas"),{width:1086,height:1448,className:tela.className});fontes.set(url,window.endomapaCriarOrgaos(c,undefined,{lados,base:url}).then(async m=>{await m.ureteresProntos;return {c,m}}).catch(e=>{fontes.delete(url);throw e}))}const {c,m}=await fontes.get(url);return ()=>{const valores=estado(),incluir=ureteres;tela.replaceWith(c);tela=c;motor=m;urlAtual=url;preparo=Promise.resolve(m);preparoUreteres=Promise.resolve();ureteresCarregados=true;motor.restaurar(valores);motor.definirUreteres(incluir);atualizar()}},
    fotografarFrente:()=>motor?.fotografarFrente?.(),
    fotografarCombinacao:(transformar,apenasUreteres)=>motor?.fotografarCombinacao(transformar,apenasUreteres),
    fotografarParaTubas:()=>motor?.fotografarParaTubas(),transformarTuba:(lado,p)=>motor?.transformarTuba(lado,p)||p,
