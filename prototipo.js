@@ -106,7 +106,7 @@ function atualizarLadosDosMapas() {
     if (vista === 'coronal') {
       const base = mapa.querySelector('[data-mapa-base]');
       const clinica = Boolean(perfilDosLados.clinica_id) && !logoDoPerfil(perfilDosLados);
-      const src = clinica && !cecoPresenteNoCoronal(mapa) ? base.dataset.srcClinica : base.dataset.srcVisitante;
+      const src = clinica && !window.endocartaIdentidade?.permitido() && !cecoPresenteNoCoronal(mapa) ? base.dataset.srcClinica : base.dataset.srcVisitante;
       if (base.getAttribute('src') !== src) base.setAttribute('src', src);
     }
     desenharAssinaturaManual(canvas, nome, ativo);
@@ -164,7 +164,7 @@ function aplicarPerfilMedico(perfil) {
   });
 
   mapasBase.forEach((mapa) => {
-    mapa.src = usarIdentidadeCentrus ? mapa.dataset.srcClinica : mapa.dataset.srcVisitante;
+    mapa.src = usarIdentidadeCentrus && !(mapa.closest('[data-mapa-editor]') && window.endocartaIdentidade?.permitido()) ? mapa.dataset.srcClinica : mapa.dataset.srcVisitante;
     if (!mapa.closest('[data-mapa-editor]')) {
       let logo = mapa.parentElement.querySelector('[data-logo-personalizada]');
       if (!logo) {
@@ -218,12 +218,16 @@ function desenharAssinaturaManual(canvas, nome, indicarLados = false) {
   canvas.dataset.ladoLogo = logoNaEsquerda ? 'esquerdo' : 'direito';
   canvas.hidden = !nome && !indicarLados && !logoPersonalizada && !centrusAbdome;
   if (centrusAbdome && baseLogoCentrus.naturalWidth) {
-    contexto.drawImage(baseLogoCentrus, 850, 0, 220, 160, logoNaEsquerda ? canvas.width - 1070 : 850, 0, 220, 160);
-  }
+    const x = logoNaEsquerda ? canvas.width - 1070 : 850;
+    contexto.save(); window.endocartaIdentidade?.transformar(canvas,contexto,'clinica',{x,y:0,w:220,h:160});
+    contexto.drawImage(baseLogoCentrus, 850, 0, 220, 160, x, 0, 220, 160); contexto.restore();
+  } else if (!logoPersonalizada?.naturalWidth) window.endocartaIdentidade?.ocultar(canvas,'clinica');
   if (logoPersonalizada?.naturalWidth) {
     const escalaLogo=Math.min(canvas.width*.175/logoPersonalizada.naturalWidth,(perfilDosLados?.configuracoes?.logo_png ? canvas.height*.12 : Infinity)/logoPersonalizada.naturalHeight);
     const larguraLogo=logoPersonalizada.naturalWidth*escalaLogo,alturaLogo=logoPersonalizada.naturalHeight*escalaLogo;
-    contexto.drawImage(logoPersonalizada,logoNaEsquerda ? canvas.width*.026 : canvas.width*.974-larguraLogo,canvas.height*.018,larguraLogo,alturaLogo);
+    const x=logoNaEsquerda ? canvas.width*.026 : canvas.width*.974-larguraLogo, y=canvas.height*.018;
+    contexto.save(); window.endocartaIdentidade?.transformar(canvas,contexto,'clinica',{x,y,w:larguraLogo,h:alturaLogo});
+    contexto.drawImage(logoPersonalizada,x,y,larguraLogo,alturaLogo); contexto.restore();
   }
   canvas.setAttribute("aria-label", `Assinatura: ${nome}${indicarLados ? '; E à esquerda e D à direita' : ''}`);
   // Mesma camada na tela e na captura: margens laterais, fora da anatomia.
@@ -237,11 +241,9 @@ function desenharAssinaturaManual(canvas, nome, indicarLados = false) {
     contexto.fillText('D', canvas.width * 0.976, canvas.height / 2);
     contexto.restore();
   }
-  if (!nome) return;
+  if (!nome) {window.endocartaIdentidade?.ocultar(canvas,'assinatura');return;}
 
   contexto.save();
-  contexto.translate(canvas.width * 0.06, canvas.height * 0.94);
-  contexto.rotate(-3 * Math.PI / 180);
   contexto.fillStyle = "rgba(161, 111, 32, 0.62)";
   const fonte = '"Segoe Script", "Lucida Handwriting", "Brush Script MT", cursive';
   contexto.font = `italic 49px ${fonte}`;
@@ -249,6 +251,9 @@ function desenharAssinaturaManual(canvas, nome, indicarLados = false) {
   contexto.font = `italic 28px ${fonte}`;
   const largura = larguraInicial + contexto.measureText(nome.slice(1)).width;
   const escala = Math.min(1, canvas.width * 0.6 / Math.max(largura, 1));
+  const x=canvas.width*.06,y=canvas.height*.94;
+  window.endocartaIdentidade?.transformar(canvas,contexto,'assinatura',{x:x-4,y:y-56*escala,w:Math.max(30,largura*1.28*escala+12),h:(76+largura*.07)*escala});
+  contexto.translate(x,y); contexto.rotate(-3 * Math.PI / 180);
   contexto.scale(escala, escala);
   contexto.font = `italic 49px ${fonte}`;
   contexto.fillText(nome.charAt(0), 0, 0);
@@ -316,3 +321,7 @@ if (window.location.hash === "#editor-manual") {
 window.endocartaLogoCadastro = perfil => {const original=logoDoPerfil({...perfil,configuracoes:null});return {src:original?.src||null,incorporada:!original&&Boolean(perfil?.clinica_id)}};
 
 window.endocartaAtualizarLogoCoronal = atualizarLadosDosMapas;
+window.endocartaRedesenharIdentidade = vista => {
+  if(!perfilDosLados)return;const canvas=document.querySelector(`[data-mapa-editor="${vista}"] [data-assinatura-manual]`);
+  if(canvas)desenharAssinaturaManual(canvas,perfilDosLados.assinatura||perfilDosLados.nome.trim().split(/\s+/)[0],(vistasComLados.has(vista)||vista.startsWith('mulleriana-'))&&window.endomapaLados.ativo(vista));
+};

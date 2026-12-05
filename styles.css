@@ -2287,3 +2287,11 @@ body:has(.fusao-integrada:not([hidden])){min-width:0}
 .alcas-lesao button[data-ajuste-direto="tamanho"] { cursor: nwse-resize; }
 .alcas-lesao button:active { cursor: grabbing; }
 .alcas-lesao button:focus-visible span { outline: 2px solid white; outline-offset: 2px; }
+
+/* Identidade editável: só a conta autorizada recebe esta camada. */
+.identidade-editavel{position:absolute;inset:0;z-index:21;pointer-events:none;overflow:visible}
+.identidade-alvo{position:absolute;transform:translate(-50%,-50%);min-width:44px;min-height:44px;background:transparent;border:1px solid transparent;padding:0;pointer-events:auto;touch-action:none;cursor:grab;border-radius:3px}
+.identidade-alvo.identidade-selecionada,.identidade-alvo:focus-visible{border:1px dashed #acbb8d;outline:1px solid #26372d}
+.identidade-alcas{z-index:2}.identidade-alcas button{touch-action:none}
+.identidade-bloqueada .identidade-alvo,.identidade-bloqueada .identidade-alcas button{pointer-events:none;visibility:hidden}
+.identidade-editavel [hidden]{display:none!important}

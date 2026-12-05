@@ -67,6 +67,8 @@
       if (perfil.clinica_id && !perfil.logo_semeare && !perfil.logo_granvitta && !perfil.logo_ana_paula) await window.endocartaLogoCentrusPronta;
       try {Object.assign(perfil,await window.endocartaConfiguracoes.carregar(perfil));}
       catch {mostrarErro('Não foi possível carregar suas configurações. Atualize a página antes de editar os mapas.');return;}
+      // Permissão derivada exclusivamente do e-mail autenticado, nunca de um campo editável do cadastro.
+      perfil.pode_ajustar_identidade = String(data.user.email || '').trim().toLowerCase() === 'draliviantunes@gmail.com';
       window.endomapaMedico = perfil;
       window.dispatchEvent(
         new CustomEvent("endomapa:perfil-carregado", {
