@@ -1847,8 +1847,69 @@
     return !(!window.endocartaAnastomoses.tem(vistaAtiva) && !camada.querySelector(".lesao-editavel") && !canetas.get(vistaAtiva)?.tracos.length && !documento?.temTexto(vistaAtiva) && !orgaosDaVista(vistaAtiva)?.alterado(vistaAtiva) && !window.endomapaUtero?.alterado(vistaAtiva) && !window.endomapaUteroCoronal?.alterado(vistaAtiva) && !window.endomapaTubas?.alterado(vistaAtiva) && vistaAtiva !== 'parede-abdominal' && vistaAtiva !== vistaFalha);
   }
 
+  function conferirIdentificacaoParaExportar() {
+    const campos = documento?.capturar()?.cabecalho?.campos || [];
+    const temNomePaciente = campos.some(c => {
+      const nome = c.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ').replace(/[:.]+$/, '').trim();
+      return Boolean(c.valor.trim()) && /^(?:paciente|nome(?: completo)?(?: (?:d[ao] |de )?paciente)?)$/.test(nome);
+    });
+    if (!temNomePaciente) return true;
+    const cfg = window.endomapaMedico?.configuracoes;
+    const nome = String(cfg?.nome_medico || '').trim();
+    const crm = String(cfg?.crm || '').trim();
+    estadoMapa.hidden = false;
+    if (!nome || !/[0-9]/.test(crm)) {
+      const janela = document.createElement('dialog');
+      janela.className = 'config-dialog';
+      janela.dataset.avisoIdentificacao = '';
+      janela.setAttribute('aria-labelledby', 'titulo-aviso-identificacao');
+      const corpo = document.createElement('div');
+      corpo.className = 'config-form';
+      const titulo = document.createElement('h2');
+      titulo.id = 'titulo-aviso-identificacao';
+      titulo.textContent = 'Identificação profissional';
+      const aviso = document.createElement('p');
+      aviso.className = 'config-intro';
+      aviso.textContent = 'Em respeito à LGPD e para proteger os dados pessoais, o Endocarta permite copiar ou exportar mapas com o nome do paciente somente quando contém o nome do médico e o número do CRM.';
+      const orientacao = document.createElement('p');
+      orientacao.className = 'config-intro';
+      orientacao.textContent = 'Acesse as Configurações (engrenagem na parte superior da tela). Em Identificação profissional, preencha seu nome completo e CRM e toque em Salvar alterações. Depois, tente novamente.';
+      const engrenagem = document.querySelector('.config-engrenagem');
+      const atalho = document.createElement('button');
+      atalho.type = 'button';
+      atalho.className = 'botao';
+      atalho.dataset.abrirConfiguracoesIdentificacao = '';
+      atalho.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:100%';
+      const icone = engrenagem?.querySelector('svg')?.cloneNode(true);
+      if (icone) atalho.append(icone);
+      atalho.append('Abrir Configurações');
+      const fechar = document.createElement('button');
+      fechar.type = 'button';
+      fechar.className = 'botao botao--secundario';
+      fechar.dataset.fecharAvisoIdentificacao = '';
+      fechar.style.cssText = 'width:100%;margin-top:10px';
+      fechar.textContent = 'Voltar ao mapa';
+      const encerrar = () => { janela.close(); janela.remove(); };
+      fechar.addEventListener('click', encerrar);
+      janela.addEventListener('close', () => janela.remove(), { once: true });
+      atalho.addEventListener('click', () => { encerrar(); engrenagem?.click(); });
+      corpo.append(titulo, aviso, orientacao, atalho, fechar);
+      janela.append(corpo);
+      document.body.append(janela);
+      estadoMapa.textContent = 'Preencha seu nome e CRM nas Configurações antes de exportar.';
+      janela.showModal();
+      return false;
+    }
+    if (podeExportarDivulgacao && exportarDivulgacao?.checked) {
+      estadoMapa.textContent = 'Para exportar um mapa com nome da paciente, desmarque Exportar para divulga\u00e7\u00e3o para manter sua identifica\u00e7\u00e3o profissional.';
+      return false;
+    }
+    return true;
+  }
+
   async function copiarMontagemManual() {
     if (exportacaoEmAndamento || window.endomapaHistoricoManual?.ocupado()) return;
+    if (!conferirIdentificacaoParaExportar()) return;
     estadoMapa.hidden = false;
     if (!vistaTemConteudo()) {
       estadoMapa.textContent = `Adicione pelo menos uma lesão, um texto ou um desenho à vista ${nomeDaVista(vistaAtiva)} antes de copiar a montagem.`;
@@ -1880,6 +1941,7 @@
     if (exportacaoEmAndamento) return;
     const vistaDaCaptura = vistaAtiva;
     const divulgacao = podeExportarDivulgacao && Boolean(exportarDivulgacao?.checked);
+    if (!conferirIdentificacaoParaExportar()) return;
     estadoMapa.hidden = false;
     if (!vistaTemConteudo()) {
       estadoMapa.textContent = `Adicione pelo menos uma lesão, um texto ou um desenho à vista ${nomeDaVista(vistaDaCaptura)} antes de baixar a montagem.`;
@@ -1961,6 +2023,7 @@
     const opcaoVistas = document.querySelector('input[name="vistas-editor"]:checked')?.value || vistaAtiva;
     const vistas = vistasDaEscolha(opcaoVistas);
     const escolha = vistas.length === 2 && opcaoVistas === 'especiais' ? `${vistas[0]}-sagital` : resolverVista(opcaoVistas);
+    if (!conferirIdentificacaoParaExportar()) return;
     estadoMapa.hidden = false;
     definirExportacaoEmAndamento(true);
     estadoMapa.textContent = "Preparando o PDF A4 com os nomes e as medidas…";
