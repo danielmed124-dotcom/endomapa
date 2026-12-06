@@ -20,7 +20,7 @@
     catch(erro){console.error('Endocarta: carregamento do editor',erro);if(pedido!==sequencia)return;aviso.textContent='Não foi possível carregar o editor. Toque novamente na opção desejada.';}
   }
   window.endocartaCarregarEditor={pronto:()=>pronto,abrir};
-  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-novo-manual],[data-alternar-mapa]');if(pronto||!b)return;e.preventDefault();e.stopImmediatePropagation();abrir(null,b);},true);
+  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-novo-manual],[data-alternar-mapa],[data-atalho-exportacao]');if(pronto||!b)return;e.preventDefault();e.stopImmediatePropagation();abrir(null,b);},true);
   // Entrada direta via link para o editor após a confirmação de acesso.
   const abrirAtalho=()=>{if(location.hash==='#editor-manual'&&!pronto)abrir('editor-manual');};
   window.addEventListener('endomapa:perfil-carregado',abrirAtalho);if(window.endomapaMedico)abrirAtalho();

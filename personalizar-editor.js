@@ -13,8 +13,8 @@
    const fim=()=>{const valor=textoAtual();el.removeEventListener('input',input);el.removeEventListener('keydown',key);el.removeAttribute('contenteditable');el.removeAttribute('role');el.removeAttribute('aria-multiline');fn(valor,true);};
    el.addEventListener('input',input);el.addEventListener('keydown',key);el.addEventListener('blur',fim,{once:true});
  };
- const area=editor.querySelector('.editor-manual__area'), comandos=editor.querySelector('#comandos-exportacao');const status=editor.querySelector('[data-estado-mapa-manual]');comandos.append(status);
- const exportar=document.createElement('div');exportar.className='atalho-exportacao-caixa';const atalho=document.createElement('button');atalho.type='button';atalho.className='botao botao--secundario atalho-exportacao';atalho.textContent='Imprimir e exportar';atalho.setAttribute('aria-controls','comandos-exportacao');exportar.append(atalho);area.prepend(exportar);
- atalho.onclick=()=>{document.activeElement?.blur();comandos.scrollIntoView({behavior:'smooth',block:'start'});comandos.focus({preventScroll:true});};
+ const comandos=editor.querySelector('#comandos-exportacao');const status=editor.querySelector('[data-estado-mapa-manual]');comandos.append(status);
+ const atalho=document.querySelector('[data-atalho-exportacao]');
+ atalho?.addEventListener('click',()=>{document.activeElement?.blur();if(editor.hidden)window.endomapaAbrirTela('editor-manual');requestAnimationFrame(()=>{comandos.scrollIntoView({behavior:'smooth',block:'start'});comandos.focus({preventScroll:true});});});
 })();
 (()=>{const editor=document.querySelector('[data-tela="editor-manual"]');if(!editor)return;const atualizar=()=>{const visivel=[...editor.querySelectorAll('[data-mapa-editor]')].some(m=>{const r=m.getBoundingClientRect();return r.height>0&&r.bottom>innerHeight*.35&&r.top<innerHeight*.65});editor.classList.toggle('ferramentas-fora-mapa',!visivel)};addEventListener('scroll',atualizar,{passive:true});addEventListener('resize',atualizar);atualizar()})();
