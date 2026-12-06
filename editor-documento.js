@@ -198,6 +198,7 @@
         formulario(); atualizarCabecalho();
       },
       limpar(id) { vistas[id].textos = []; vistas[id].selecionar(null); desenhar(id); },
+      apagarTexto(id,x,y){const e=vistas[id];const botoes=[...e.camada.children];e.textos=e.textos.filter((t,i)=>{const r=botoes[i]?.getBoundingClientRect();return !r||x<r.left||x>r.right||y<r.top||y>r.bottom});e.selecionar(null);desenhar(id);},
       temTexto: id => vistas[id].textos.some(t => t.texto.trim()),
       compor(canvas, dados, id, finalizar = c => c) {
         if (!dados) return finalizar(canvas);

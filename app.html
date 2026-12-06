@@ -8,7 +8,7 @@
       content="Monte mapas anatômicos manualmente no Endocarta."
     />
     <title>Área de trabalho | Endocarta</title>
-    <link rel="stylesheet" href="styles.css?v=caneta-tracos-20261205-v3" />
+    <link rel="stylesheet" href="styles.css?v=config-editor-20261206" />
     <link rel="stylesheet" href="tubas/editor.css?v=utero-20261112" />
     <link rel="stylesheet" href="painel-adesao.css?v=20261116-numeros">
     <link rel="stylesheet" href="parede-abdominal.css?v=20261101-cor-lupa">
@@ -462,11 +462,11 @@
           <button class="botao botao--secundario" type="button" data-identidade-repetir hidden>Tentar salvar novamente</button>
         </div>
         <p class="mensagem-formulario" data-vista-em-edicao role="status">Adicionando lesões à vista coronal.</p>
-        <button class="botao botao--secundario" type="button" data-alternar-anotacoes hidden aria-pressed="false">Ocultar anotações das lesões</button>
+
       </header>
 
       <section class="biblioteca-lesoes" aria-labelledby="titulo-biblioteca">
-        <h2 class="secao-dados__titulo" id="titulo-biblioteca">Lesões disponíveis</h2>
+        <h2 class="secao-dados__titulo" id="titulo-biblioteca">Lesões disponíveis</h2><button class="botao botao--secundario" type="button" data-alternar-anotacoes aria-pressed="false">Com legenda</button>
         <div class="biblioteca-lesoes__lista">
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/endometriose-isolada-referencia-transparente.png" data-nome="Ligamento uterossacro" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65">
             <img src="assets/lesoes/endometriose-isolada-referencia-transparente.png" alt="" />
@@ -999,7 +999,7 @@
           <legend>Medidas em centímetros</legend>
           <label class="medidas-editor__nome">
             <span>Nome da lesão no mapa · opcional</span>
-            <input type="text" maxlength="60" placeholder="Ex.: Endometrioma esquerdo" data-controle-nome-lesao />
+            <input type="text" maxlength="60" placeholder="Ex.: Endometrioma esquerdo" data-controle-nome-lesao /><button type="button" class="botao botao--secundario" data-editar-legenda-completa>Editar texto completo da legenda</button>
           </label>
           <label>
             <span>1ª medida</span>
@@ -1019,7 +1019,7 @@
           <label><span>Distância da borda anal (cm)</span><input type="text" inputmode="decimal" maxlength="12" data-intestinal="distanciaBordaAnal" placeholder="Ex.: 12,5"></label>
           <label><span>Extensão circunferencial (%)</span><input type="text" inputmode="decimal" maxlength="6" data-intestinal="extensaoCircunferencial" placeholder="Ex.: 30"></label>
           <label><span>Profundidade de infiltração parietal</span><select data-intestinal="profundidadeParietal">
-            <option value="">Não informada</option><option>Serosa/subserosa</option><option>Muscular própria</option><option>Submucosa</option><option>Mucosa</option>
+            <option value="">Não informada</option><option>Serosa/subserosa</option><option>Muscular</option><option>Submucosa</option><option>Mucosa</option>
           </select></label>
         </fieldset>
         <label class="campo" data-campo-figo hidden>
@@ -1056,6 +1056,7 @@
         <button class="link-voltar" type="button" data-tela-alvo="novo-mapa">Voltar ao início</button>
         <p class="texto-apoio">Para copiar ou exportar mapas com nome da paciente, informe seu nome completo e CRM nas Configurações. O RQE e a assinatura são opcionais.</p>
         <p class="mensagem-formulario" data-estado-mapa-manual role="status" aria-live="polite" hidden></p>
+        <section class="exportacao-painel" id="comandos-exportacao" tabindex="-1" aria-label="Imprimir e exportar"><h2 class="secao-dados__titulo">Imprimir e exportar</h2><label class="campo"><span><input type="checkbox" data-exportar-paisagem> Coronal e Sagital na mesma página (paisagem)</span></label>
         <label class="exportacao-divulgacao" data-opcao-divulgacao hidden>
           <input type="checkbox" data-exportar-divulgacao aria-describedby="ajuda-exportar-divulgacao" />
           <span>Exportar para divulgação</span>
@@ -1064,7 +1065,7 @@
         <button class="botao botao--secundario" type="button" data-copiar-mapa-manual>Copiar mapa</button>
         <button class="botao botao--secundario" type="button" data-baixar-mapa-manual>Baixar montagem manual (PNG)</button>
         <button class="botao botao--secundario" type="button" data-baixar-jpeg-manual>Baixar montagem manual (JPEG)</button>
-        <button class="botao" type="button" data-baixar-pdf-manual>Gerar PDF A4</button>
+        <button class="botao" type="button" data-baixar-pdf-manual>Gerar PDF A4</button></section>
       </div>
       </section>
       <section class="tela fusao-integrada" data-tela="fusao-hycosy" aria-label="Fusão de imagens 3D/Hycosy" hidden>
@@ -1104,7 +1105,7 @@
     <script src="supabase-config.js?v=endocarta-c272b9047729"></script>
     <script src="contador-exportacoes.js?v=20261125-copiar"></script>
     <script src="painel-adesao.js?v=privacidade-20261118"></script>
-    <script src="assinatura-imagem.js?v=20261205-v5"></script><script src="configuracoes.js?v=identificacao-obrigatoria-20261206"></script>
+    <script src="assinatura-imagem.js?v=20261205-v5"></script><script src="configuracoes.js?v=servicos-20261206"></script>
     <script src="app-auth.js?v=identidade-posicoes-20261206"></script>
     <script src="identidade-editavel.js?v=posicoes-20261206"></script><script src="mullerianas-menu.js?v=20261201"></script><script src="histerectomias.js?v=histerectomias-20261110"></script><script src="prototipo.js?v=identificacao-profissional-20261206"></script>
     <script src="orgaos-deformar.js?v=1"></script>
@@ -1114,9 +1115,9 @@
     <script src="utero-editor.js?v=ordem-lesoes-20261118"></script>
     <script src="mapa-visual.js?v=20260803-adenomiose3"></script>
     <script src="assets/vendor/jspdf-4.2.1.umd.min.js"></script>
-    <script src="pdf-manual.js?v=endocarta-8cbab657ce1a"></script>
+    <script src="pdf-manual.js?v=paisagem-20261206"></script>
     <link rel="stylesheet" href="utero-coronal.css?v=utero-20261112" />
-    <script src="editor-documento.js?v=configuracoes-ampliadas-20261205-v4"></script>
+    <script src="editor-documento.js?v=borracha-textos-20261206"></script>
     <script src="tubas/modelos.js?v=utero-20261112"></script>
     <script src="tubas/hidrosalpinge.js?v=utero-20261112"></script>
     <script src="tubas/obstrucao.js?v=utero-20261112"></script>
@@ -1127,10 +1128,10 @@
     <script src="utero-coronal-motor.js?v=coronal-fechado-20261205"></script>
     <script src="utero-coronal-editor.js?v=coronal-fechado-20261205"></script>
     <script src="visualizacao-utero.js?v=coronal-fechado-20261205"></script>
-    <script src="parede-abdominal.js?v=20261101-cor-lupa"></script>
+    <script src="parede-abdominal.js?v=20261206-inline"></script>
     <script src="abdome-folha.js?v=20261104"></script>
-    <script src="istmocele.js?v=20261105"></script><script src="anastomoses-motores.js?v=20261124g"></script><script src="anastomoses-editor.js?v=20261124g"></script><script src="falha-peritoneal-proporcional.js?v=20261125-60"></script><script src="editor-manual.js?v=identidade-posicoes-20261206"></script>
+    <script src="istmocele.js?v=20261105"></script><script src="anastomoses-motores.js?v=20261124g"></script><script src="anastomoses-editor.js?v=20261206-inline"></script><script src="falha-peritoneal-proporcional.js?v=20261125-60"></script><script src="editor-manual.js?v=config-editor-20261206-v2"></script>
     <script src="historico-manual.js?v=identidade-posicoes-20261206"></script>
     <script src="fusao-integracao.js?v=contador-20261031-1"></script>
-  <script src="ordem-lesoes.js?v=ordem-lesoes-20261118"></script></body>
+  <script src="ordem-lesoes.js?v=ordem-lesoes-20261118"></script><script src="personalizar-editor.js?v=3"></script></body>
 </html>

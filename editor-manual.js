@@ -18,7 +18,7 @@
     atualizarTodasAsLinhas();
   });
   const camposIntestinais=['distanciaBordaAnal','extensaoCircunferencial','profundidadeParietal'];
-  const profundidadesIntestinais=['','Serosa/subserosa','Muscular própria','Submucosa','Mucosa'];
+  const profundidadesIntestinais=['','Serosa/subserosa','Muscular','Submucosa','Mucosa'];
   function ehIntestinal(lesao){return /^Intestinal(?: coronal| sagital)?$/.test(lesao.dataset.nome||'');}
   function numeroIntestinal(valor){return /^(?:\d+(?:[,.]\d*)?|[,.]\d+)$/.test(valor)&&Number.isFinite(Number(valor.replace(',','.')));}
   document.querySelectorAll('[data-intestinal]').forEach(campo=>{
@@ -216,13 +216,14 @@
     estado.finalizarBorracha = () => {
       if (!gesto) return;
       const anterior = gesto; gesto = null;
-      if (anterior.antes.size) { historico.push(anterior.antes); if (historico.length > 30) historico.shift(); }
+      if (anterior.antes.size || anterior.tracos || anterior.textos || anterior.legendas?.size || anterior.anastomoses?.size) { historico.push(anterior); if (historico.length > 30) historico.shift(); }
       desfazer.disabled = !historico.length;
       if (tela.hasPointerCapture(anterior.id)) tela.releasePointerCapture(anterior.id);
     };
     desfazer.addEventListener('click', () => {
       estado.finalizarBorracha();
-      historico.pop()?.forEach((dados, lesao) => {
+      const anterior=historico.pop();if(anterior?.tracos){estado.tracos=anterior.tracos;redesenharCaneta(estado);estado.atualizar();}if(anterior?.textos)documento?.restaurar(anterior.textos);anterior?.legendas?.forEach((v,l)=>{if(v===undefined)delete l.dataset.textoPersonalizado;else l.dataset.textoPersonalizado=v;atualizarRotuloDeMedidas(l)});anterior?.anastomoses?.forEach((v,id)=>window.endocartaAnastomoses.ajustar(mapa.dataset.mapaEditor,id,{textoPersonalizado:v}));
+      anterior?.antes.forEach((dados, lesao) => {
         if (!lesao.isConnected) return;
         if (dados === undefined) delete lesao.dataset.apagamentos; else lesao.dataset.apagamentos = dados;
         atualizarRecorte(lesao);
@@ -249,6 +250,13 @@
         }
         if (mudou) { lesao.dataset.apagamentos = JSON.stringify(pontos); atualizarRecorte(lesao); }
       });
+      const perto=(a,b)=>Math.hypot(a[0]*1086-b[0],a[1]*1448-b[1])<=raio;
+      const atingido=t=>t.pontos.some((a,i)=>{const b=t.pontos[i+1]||a;const n=Math.max(1,Math.ceil(Math.hypot((b[0]-a[0])*1086,(b[1]-a[1])*1448)/Math.max(1,raio/2)));return Array.from({length:n+1},(_,j)=>[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]).some(q=>perto(q,p));});
+      if(estado.tracos.some(atingido)){if(!gesto.tracos)gesto.tracos=structuredClone(estado.tracos);estado.tracos=estado.tracos.filter(t=>!atingido(t));redesenharCaneta(estado);estado.atualizar();}
+      const hit=(el)=>{const r=el.getBoundingClientRect();return !el.hidden&&evento.clientX>=r.left&&evento.clientX<=r.right&&evento.clientY>=r.top&&evento.clientY<=r.bottom;};
+      for(const r of mapa.querySelectorAll("[data-camada-editor] .medida-lesao-editavel")){if(!hit(r))continue;const l=mapa.querySelector(`[data-camada-editor] [data-id="${r.dataset.medidaId}"]`);if(!l)continue;gesto.legendas ||= new Map();if(!gesto.legendas.has(l))gesto.legendas.set(l,l.dataset.textoPersonalizado);l.dataset.textoPersonalizado="";atualizarRotuloDeMedidas(l);}
+      for(const r of mapa.querySelectorAll(".anastomoses-rotulos .medida-lesao-editavel")){if(!hit(r)||r.closest("[hidden]"))continue;const item=window.endocartaAnastomoses.capturar(mapa.dataset.mapaEditor).find(i=>i.id===r.dataset.medidaId);if(!item)continue;gesto.anastomoses ||= new Map();if(!gesto.anastomoses.has(item.id))gesto.anastomoses.set(item.id,item.textoPersonalizado);window.endocartaAnastomoses.ajustar(mapa.dataset.mapaEditor,item.id,{textoPersonalizado:""});}
+      if(mapa.querySelectorAll(".documento-texto").length&&[...mapa.querySelectorAll(".documento-texto")].some(hit)){if(!gesto.textos)gesto.textos=documento.capturar();documento.apagarTexto(mapa.dataset.mapaEditor,evento.clientX,evento.clientY);}
       gesto.ultimo = p;
     };
     tela.addEventListener('pointerdown', e => {
@@ -278,6 +286,7 @@
           <button type="button" class="botao botao--secundario" data-caneta-modo="curvo" aria-pressed="false"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M3 19 Q12 -6 29 19"/></svg>Traço curvo</button>
           <button type="button" class="botao botao--secundario" data-caneta-modo="reto" aria-pressed="false"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M3 19 L29 5"/></svg>Traço reto</button>
         </div>
+        <div class="caneta-manual__modos"><button type="button" data-caneta-modo="elipse" aria-pressed="false">Elipse</button><button type="button" data-caneta-modo="circulo" aria-pressed="false">Círculo</button><button type="button" data-caneta-modo="retangulo" aria-pressed="false">Retângulo</button><button type="button" data-caneta-modo="triangulo" aria-pressed="false">Triângulo</button></div><label><input type="checkbox" data-caneta-preencher> Forma preenchida</label><label>Transparência <input type="range" data-caneta-transparencia min="0" max="100" value="0"></label>
         <button type="button" class="botao botao--secundario caneta-manual__editar" data-caneta-modo="editar" aria-pressed="false">Editar traço</button>
         <div class="caneta-manual__edicao" data-caneta-edicao hidden>
           <p data-caneta-selecao role="status">Toque em um traço para selecioná-lo.</p>
@@ -299,7 +308,7 @@
       </div><div class="caneta-manual__opcoes" id="${idOpcoes}-borracha" data-borracha-opcoes hidden>
         <label class="caneta-manual__espessura">Tamanho da borracha <output data-borracha-valor>30</output><input type="range" min="5" max="100" value="30" data-borracha-tamanho aria-label="Tamanho da borracha" /></label>
         <button type="button" class="botao botao--secundario" data-borracha-desfazer disabled>Desfazer última apagada</button>
-        <p>Passe sobre as lesões para apagar partes. Toque em Borracha novamente para voltar a mover lesões.</p>
+        <p>Passe sobre lesões, traços ou textos para apagar. Toque em Borracha novamente para voltar a mover lesões.</p>
       </div>`;
     const corAtual = barra.querySelector("[data-caneta-cor]");
     const espessuraAtual = barra.querySelector("[data-caneta-espessura]");
@@ -381,16 +390,16 @@
     };
     const selecionar=t=>{
       estado.selecionado=t;
-      if(t){corAtual.value=t.cor;espessuraAtual.value=String(t.largura);estilo=t.estilo||"continuo";barra.querySelectorAll("[data-caneta-estilo]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.canetaEstilo===estilo)));atualizarPrevia();}
+      if(t){barra.querySelector("[data-caneta-transparencia]").value=String(Math.round(100*(1-(t.opacidade??1))));barra.querySelector("[data-caneta-preencher]").checked=Boolean(t.preenchido);corAtual.value=t.cor;espessuraAtual.value=String(t.largura);estilo=t.estilo||"continuo";barra.querySelectorAll("[data-caneta-estilo]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.canetaEstilo===estilo)));atualizarPrevia();}
       estado.atualizarEdicao();
     };
     const aplicarEstiloSelecionado=()=>{
       const t=estado.selecionado;if(estado.modo!=="editar"||!t)return;
-      t.cor=corAtual.value;t.largura=Number(espessuraAtual.value);if(estilo==="pontilhado")t.estilo=estilo;else delete t.estilo;
+      t.opacidade=1-Number(barra.querySelector("[data-caneta-transparencia]").value)/100;t.preenchido=["elipse","circulo","retangulo","triangulo"].includes(t.tipo)&&barra.querySelector("[data-caneta-preencher]").checked;t.cor=corAtual.value;t.largura=Number(espessuraAtual.value);if(estilo==="pontilhado")t.estilo=estilo;else delete t.estilo;
       redesenharCaneta(estado);estado.atualizarEdicao();
     };
     barra.querySelectorAll("[data-caneta-paleta]").forEach(c=>c.addEventListener("change",aplicarEstiloSelecionado));
-    [corAtual,espessuraAtual].forEach(c=>c.addEventListener("input",aplicarEstiloSelecionado));
+    [corAtual,espessuraAtual,barra.querySelector("[data-caneta-transparencia]"),barra.querySelector("[data-caneta-preencher]")].forEach(c=>c.addEventListener("input",aplicarEstiloSelecionado));
     barra.querySelectorAll("[data-caneta-estilo]").forEach(c=>c.addEventListener("click",aplicarEstiloSelecionado));
     excluir.addEventListener("click",()=>{if(!estado.selecionado)return;estado.tracos=estado.tracos.filter(t=>t!==estado.selecionado);selecionar(null);redesenharCaneta(estado);estado.atualizar()});
     estado.encerrarEdicao=()=>{
@@ -428,7 +437,7 @@
       finalizarTraco(estado); estado.encerrarEdicao();
       estado.modo = botao.dataset.canetaModo;
       barra.querySelectorAll("[data-caneta-modo]").forEach(b => b.setAttribute("aria-pressed", String(b === botao)));
-      barra.querySelector("[data-caneta-aviso]").textContent = `${dicas[estado.modo]} Toque em Caneta novamente para voltar a mover lesões.`;
+      barra.querySelector("[data-caneta-aviso]").textContent = `${dicas[estado.modo]||"Arraste para desenhar a forma."} Toque em Caneta novamente para voltar a mover lesões.`;
       estado.atualizarCurva(); estado.atualizarEdicao(); estado.atualizar();
     }));
     canetas.set(mapa.dataset.mapaEditor, estado);
@@ -458,7 +467,12 @@
     };
     const acrescentarPonto = evento => {
       const p = ponto(evento), t = estado.corrente;
-      if (estado.modoGesto === "reto") {
+      if (["elipse","circulo","retangulo","triangulo"].includes(estado.modoGesto)) {
+        const a=estado.inicioForma, dx=p[0]-a[0],dy=p[1]-a[1];
+        if(estado.modoGesto==="retangulo")t.pontos=[a,[p[0],a[1]],p,[a[0],p[1]],a];
+        else if(estado.modoGesto==="triangulo")t.pontos=[a,[a[0]+dx,p[1]],[limitar(a[0]-dx,0,1),p[1]],a];
+        else {const ry=estado.modoGesto==="circulo"?Math.abs(dx)*1086/1448:Math.abs(dy);const cx=a[0]+dx/2,cy=a[1]+(dy<0?-ry:ry)/2;t.pontos=Array.from({length:129},(_,i)=>{const ang=i/128*Math.PI*2;return [limitar(cx-Math.abs(dx)/2*Math.cos(ang),0,1),limitar(cy-ry/2*Math.sin(ang),0,1)]});}
+      } else if (estado.modoGesto === "reto") {
         t.pontos = [t.pontos[0], p];
       } else {
         t.pontos.push(p);
@@ -468,7 +482,7 @@
       if (canetaAtiva !== estado || estado.corrente || evento.button !== 0 || evento.isPrimary === false) return;
       evento.preventDefault();
       if(estado.modo==="editar"){iniciarEdicao(evento,ponto(evento));return;}
-      const criarTraco = pontos => ({cor: corAtual.value, largura: Number(espessuraAtual.value), tipo: estado.modo, ...(estilo === "pontilhado" ? {estilo} : {}), pontos});
+      const criarTraco = pontos => ({opacidade:1-Number(barra.querySelector("[data-caneta-transparencia]").value)/100, preenchido: ["elipse","circulo","retangulo","triangulo"].includes(estado.modo)&&barra.querySelector("[data-caneta-preencher]").checked, cor: corAtual.value, largura: Number(espessuraAtual.value), tipo: estado.modo, ...(estilo === "pontilhado" ? {estilo} : {}), pontos});
       if (estado.modo === "curvo") {
         estado.pontosCurva.push(ponto(evento));
         if (estado.pontosCurva.length === 3) {
@@ -478,7 +492,7 @@
         estado.atualizarCurva(); atualizar(); return;
       }
       estado.ponteiro = evento.pointerId;
-      estado.corrente = criarTraco([ponto(evento)]);
+      estado.inicioForma=ponto(evento); estado.corrente = criarTraco([estado.inicioForma]);
       estado.modoGesto = estado.modo;
       estado.tracos.push(estado.corrente);
       tela.setPointerCapture(evento.pointerId);
@@ -549,8 +563,10 @@
     ctx.clearRect(0, 0, w, h);
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     estado.tracos.forEach(traco => {
+      ctx.globalAlpha=traco.opacidade??1;
       ctx.strokeStyle = traco.cor; ctx.fillStyle = traco.cor; ctx.lineWidth = traco.largura;
       const primeiro = traco.pontos[0];
+      if(traco.preenchido){ctx.beginPath();ctx.moveTo(primeiro[0]*w,primeiro[1]*h);traco.pontos.slice(1).forEach(p=>ctx.lineTo(p[0]*w,p[1]*h));ctx.closePath();ctx.fill();}
       if (traco.estilo === "pontilhado") {
         const raio=traco.largura/2, intervalo=traco.largura*2.35;
         const ponto=(x,y)=>{ctx.beginPath();ctx.arc(x,y,raio,0,Math.PI*2);ctx.fill();};
@@ -567,6 +583,7 @@
       ctx.beginPath(); ctx.moveTo(primeiro[0] * w, primeiro[1] * h);
       traco.pontos.slice(1).forEach(p => ctx.lineTo(p[0] * w, p[1] * h)); ctx.stroke();
     });
+    ctx.globalAlpha=1;
   }
 
   function fotografarCaneta(camadaDaCaptura = camada) {
@@ -736,6 +753,7 @@
   tamanho.addEventListener("input", aplicarControles);
   eixoX.addEventListener("input", aplicarControles);
   eixoY.addEventListener("input", aplicarControles);
+  document.querySelector("[data-editar-legenda-completa]").addEventListener("click",()=>{if(selecionada)editarLegenda(selecionada)});
   nomeNoMapa.addEventListener("input", function () {
     if (!selecionada) return;
     const anterior = (selecionada.dataset.nomeNoMapa || '').trim().toLocaleLowerCase('pt-BR');
@@ -745,6 +763,7 @@
         if (ehFoliculo(item) && (item.dataset.nomeNoMapa || '').trim().toLocaleLowerCase('pt-BR') === anterior) item.dataset.nomeNoMapa = novoNome;
       });
     }
+    delete selecionada.dataset.textoPersonalizado;
     selecionada.dataset.nomeNoMapa = novoNome;
     atualizarTodasAsLinhas();
   });
@@ -814,8 +833,8 @@
   const botaoAnotacoes = document.querySelector('[data-alternar-anotacoes]');
   function atualizarBotaoAnotacoes() {
     if (botaoAnotacoes) {
-      botaoAnotacoes.hidden = !podeOcultarAnotacoes;
-      botaoAnotacoes.textContent = anotacoesOcultas ? 'Mostrar anotações das lesões' : 'Ocultar anotações das lesões';
+      botaoAnotacoes.hidden = false;
+      botaoAnotacoes.textContent = anotacoesOcultas ? 'Sem legenda' : 'Com legenda';
       botaoAnotacoes.setAttribute('aria-pressed', String(anotacoesOcultas));
     }
     document.querySelectorAll('[data-camada-editor] .lesao-editavel').forEach(atualizarRotuloDeMedidas);
@@ -823,7 +842,7 @@
     window.endocartaAnastomoses.ocultarAnotacoes(anotacoesOcultas);
   }
   function atualizarPermissaoAnotacoes(perfil) {
-    podeOcultarAnotacoes = perfil?.pode_ocultar_anotacoes === true;
+    podeOcultarAnotacoes = true;
     if (!podeOcultarAnotacoes) anotacoesOcultas = false;
     atualizarBotaoAnotacoes();
   }
@@ -942,7 +961,7 @@
     });
     const destino = vistasVisiveis.includes(vistaAtiva) ? vistaAtiva : vistasVisiveis[0];
     ativarVista(destino);
-    if (botaoPdf) botaoPdf.textContent = vistasVisiveis.length === 2
+    if (botaoPdf) botaoPdf.textContent = paisagemAtiva()?"Gerar PDF A4 paisagem":vistasVisiveis.length === 2
       ? "Gerar PDF A4 (2 páginas)" : `Gerar PDF A4 (${nomeDaVista(escolha)})`;
     atualizarTodasAsLinhas();
   }
@@ -1005,8 +1024,8 @@
     }
     const indicacao = document.querySelector("[data-vista-em-edicao]");
     if (indicacao) indicacao.textContent = `Adicionando lesões à vista ${nomeDaVista(vistaAtiva)}.`;
-    if (botaoBaixar) botaoBaixar.textContent = `Baixar vista ${nomeDaVista(vistaAtiva)} (PNG)`;
-    if (botaoJpeg) botaoJpeg.textContent = `Baixar vista ${nomeDaVista(vistaAtiva)} (JPEG)`;
+    if (botaoBaixar) botaoBaixar.textContent = paisagemAtiva()?"Baixar dois mapas (PNG)":`Baixar vista ${nomeDaVista(vistaAtiva)} (PNG)`;
+    if (botaoJpeg) botaoJpeg.textContent = paisagemAtiva()?"Baixar dois mapas (JPEG)":`Baixar vista ${nomeDaVista(vistaAtiva)} (JPEG)`;
     document.querySelector("[data-limpar-mapa]").textContent = `Limpar vista ${nomeDaVista(vistaAtiva)}`;
     atualizarTodasAsLinhas();
   }
@@ -1075,6 +1094,7 @@
     lesao.dataset.medidaX = String(56 + deslocamento);
     lesao.dataset.medidaY = String(52 + deslocamento);
     if (dadosCopiados) Object.assign(lesao.dataset, dadosCopiados);
+    lesao.addEventListener("dblclick",e=>{if(!canetaAtiva&&!borrachaAtiva){e.stopPropagation();editarLegenda(lesao);}});
     lesao.dataset.nomeNoMapa=normalizarNomeLesao(lesao.dataset.nomeNoMapa).replace(/^Leiomioma 5$/i, 'Leiomioma');
     if (dadosCopiados?.medida1 === undefined) {
       const existentes = Array.from(camada.querySelectorAll('.lesao-editavel'));
@@ -1305,6 +1325,7 @@
     lesao.focus({ preventScroll: true });
     lesao.setPointerCapture(evento.pointerId);
     const mover = function (movimento) {
+      if(Math.hypot(movimento.clientX-inicio[0], movimento.clientY-inicio[1]) < 5) return; rotulo.dataset.arrastou = "true";
       const area = camadaDoMovimento.getBoundingClientRect();
       if (!area.width || !area.height) return;
       lesao.dataset.x = limitar(((movimento.clientX - area.left) / area.width) * 100, 3, 97).toFixed(1);
@@ -1371,6 +1392,7 @@
     rotulo.hidden = true;
     rotulo.setAttribute("aria-label", "Arraste para mover o nome e as medidas");
     rotulo.addEventListener("pointerdown", iniciarMovimentoDaMedida);
+    rotulo.addEventListener("click", e => { if(rotulo.dataset.arrastou === "true"||rotulo.isContentEditable) return; editarLegenda(lesao,e); });
     camada.append(linha, rotulo);
     atualizarRotuloDeMedidas(lesao);
   }
@@ -1380,6 +1402,7 @@
     const rotulo = camadaDaLesao?.querySelector(`[data-medida-id="${lesao.dataset.id}"]`);
     if (!rotulo) return;
     const linhas = linhasDoRotulo(lesao);
+    if(rotulo.isContentEditable)return;
     rotulo.textContent = linhas.join("\n");
     rotulo.hidden = !linhas.length;
     rotulo.style.left = `${lesao.dataset.medidaX}%`;
@@ -1406,6 +1429,7 @@
     // Exportações usam a escolha capturada no clique, mesmo se o botão mudar depois.
     if (lesao.linhasAnastomose) return lesao.linhasAnastomose;
     if (lesao.anotacoesOcultas ?? anotacoesOcultas) return [];
+    if (lesao.dataset.textoPersonalizado !== undefined) return lesao.dataset.textoPersonalizado.split("\n").filter(Boolean);
     let nome = (lesao.dataset.nomeNoMapa || "").trim();
     const itens = grupo || Array.from(lesao.closest?.('[data-camada-editor]')?.querySelectorAll('.lesao-editavel') || []);
     const primeiro = ehFoliculo(lesao) ? itens.find(item => ehFoliculo(item) && (item.dataset.nomeNoMapa || '').trim().toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR')) : null;
@@ -1437,15 +1461,23 @@
     }):linhas;
   }
 
+  function editarLegenda(lesao,evento) {
+    if(anotacoesOcultas){anotacoesOcultas=false;atualizarBotaoAnotacoes();}
+    const el=lesao.closest("[data-camada-editor]")?.querySelector(`[data-medida-id="${lesao.dataset.id}"]`);
+    window.endocartaEditarLegenda(el,lesao.dataset.textoPersonalizado??linhasDoRotulo(lesao).join("\n"),(valor,terminou)=>{lesao.dataset.textoPersonalizado=valor;if(terminou)atualizarRotuloDeMedidas(lesao);},evento);
+  }
   function iniciarMovimentoDaMedida(evento) {
     const rotulo = evento.currentTarget;
+    if(rotulo.isContentEditable){evento.stopPropagation();return;}
     const camadaDoMovimento = rotulo.closest("[data-camada-editor]");
     const lesao = camadaDoMovimento.querySelector(`[data-id="${rotulo.dataset.medidaId}"]`);
     if (!lesao) return;
     selecionar(lesao);
     evento.preventDefault();
+    rotulo.dataset.arrastou = "false"; const inicio = [evento.clientX, evento.clientY];
     rotulo.setPointerCapture(evento.pointerId);
     const mover = function (movimento) {
+      if(Math.hypot(movimento.clientX-inicio[0],movimento.clientY-inicio[1])<5)return;rotulo.dataset.arrastou="true";
       const area = camadaDoMovimento.getBoundingClientRect();
       if (!area.width || !area.height) return;
       lesao.dataset.medidaX = limitar(((movimento.clientX - area.left) / area.width) * 100, 4, 96).toFixed(1);
@@ -1694,7 +1726,7 @@
         tracos: JSON.parse(JSON.stringify(canetas.get(vista).tracos)),
       };
     });
-    return { versao: 1, histerectomia: window.endocartaHisterectomias.capturar(), especialSagital: incluirSagital.checked, documento: documento?.capturar(), escalaCinza: Boolean(opcaoEscalaCinza?.checked), transparenciaCinza: obterTransparenciaCinza(), escolha: document.querySelector('input[name="vistas-editor"]:checked')?.value || 'coronal', especial: document.querySelector('[data-mapa-especial]').value==='malformacoes-mullerianas' ? window.endocartaMullerianas.vista() : document.querySelector('[data-mapa-especial]').value, hidrosalpinge: document.querySelector('[data-lado-hidrosalpinge]')?.value || 'hidrosalpinge-direita', ativa: vistaAtiva, vistas };
+    return { versao: 1, anotacoesOcultas, histerectomia: window.endocartaHisterectomias.capturar(), especialSagital: incluirSagital.checked, documento: documento?.capturar(), escalaCinza: Boolean(opcaoEscalaCinza?.checked), transparenciaCinza: obterTransparenciaCinza(), escolha: document.querySelector('input[name="vistas-editor"]:checked')?.value || 'coronal', especial: document.querySelector('[data-mapa-especial]').value==='malformacoes-mullerianas' ? window.endocartaMullerianas.vista() : document.querySelector('[data-mapa-especial]').value, hidrosalpinge: document.querySelector('[data-lado-hidrosalpinge]')?.value || 'hidrosalpinge-direita', ativa: vistaAtiva, vistas };
   }
 
   function validarMontagemEditavel(montagem) {
@@ -1717,6 +1749,7 @@
     if (montagem?.versao !== 1 || !montagem.vistas || !['coronal','sagital','ambas','especiais'].includes(montagem.escolha) || !especiais.includes(montagem.especial) || !ids.includes(montagem.ativa)) falhar();
     window.endocartaHisterectomias.validar(montagem.histerectomia);
     const lados = ['hidrosalpinge-direita','hidrosalpinge-esquerda','hidrosalpinge-bilateral'];
+    if(montagem.anotacoesOcultas!==undefined&&typeof montagem.anotacoesOcultas!=="boolean")falhar();
     if (montagem.escalaCinza !== undefined && typeof montagem.escalaCinza !== 'boolean') falhar();
     if (montagem.transparenciaCinza !== undefined && (!Number.isInteger(montagem.transparenciaCinza) || montagem.transparenciaCinza < 0 || montagem.transparenciaCinza > 100)) falhar();
     if (montagem.especialSagital !== undefined && typeof montagem.especialSagital !== 'boolean') falhar();
@@ -1753,7 +1786,7 @@
         for(const c of camposIntestinais){
           const v=l.dados[c];if(v===undefined)continue;
           if(typeof v!=='string'||v.length>40)falhar();
-          if(c==='profundidadeParietal'){if(!profundidadesIntestinais.includes(v))falhar();}
+          if(c==='profundidadeParietal'){if(v!=="Muscular própria"&&!profundidadesIntestinais.includes(v))falhar();}
           else if(v&&(!numeroIntestinal(v)||Number(v.replace(',','.'))<0||(c==='extensaoCircunferencial'&&Number(v.replace(',','.'))>100)))falhar();
         }
         if (l.dados.figo !== undefined && (typeof l.dados.figo !== 'string' || !/^(?:[0-8]|2-5)?$/.test(l.dados.figo))) falhar();
@@ -1772,7 +1805,9 @@
       });
       vista.tracos.forEach(t => {
         if (!/^#[a-f0-9]{6}$/i.test(t.cor) || !Number.isFinite(t.largura) || t.largura < 1 || t.largura > 30 || !Array.isArray(t.pontos) || !t.pontos.length || t.pontos.length > 100000) falhar();
-        if (t.tipo !== undefined && (!["livre","curvo","reto"].includes(t.tipo) || (t.tipo==="curvo" && t.pontos.length!==129) || (t.tipo==="reto" && t.pontos.length>2))) falhar();
+        if (t.tipo !== undefined && (!["livre","curvo","reto","elipse","circulo","retangulo","triangulo"].includes(t.tipo) || (t.tipo==="curvo" && t.pontos.length!==129) || (t.tipo==="reto" && t.pontos.length>2))) falhar();
+        if(t.opacidade!==undefined&&(!Number.isFinite(t.opacidade)||t.opacidade<0||t.opacidade>1))falhar();
+        if(t.preenchido!==undefined&&typeof t.preenchido!=="boolean")falhar();
         if (t.estilo !== undefined && !["continuo","pontilhado"].includes(t.estilo)) falhar();
         if (t.pontos.some(p => !Array.isArray(p) || p.length !== 2 || p.some(n => !Number.isFinite(n) || n < 0 || n > 1))) falhar();
       });
@@ -1820,11 +1855,14 @@
         for (const campo of ['x','y','medidaX','medidaY','tamanho','giro','eixoX','eixoY','nomeNoMapa','medida1','medida2','medida3']) dados[campo] = String(l.dados[campo]);
         for(const c of ['medida4','medida5'])if(l.dados[c]!==undefined)dados[c]=l.dados[c];
         for(const c of camposIntestinais)if(l.dados[c]!==undefined)dados[c]=l.dados[c];
+        if (dados.profundidadeParietal === "Muscular própria") dados.profundidadeParietal = "Muscular";
+        if (typeof l.dados.textoPersonalizado === "string") dados.textoPersonalizado = l.dados.textoPersonalizado.slice(0,1000);
         if (l.dados.figo !== undefined) dados.figo = l.dados.figo;
         adicionarLesao(modelo.modelo, modelo.nome, modelo.proporcao, modelo.semRecorte, modelo.tamanhoInicial, modelo.giroInicial, modelo.tamanhoMinimo, dados);
       });
       const c = canetas.get(id); c.tracos = JSON.parse(JSON.stringify(vistas[id].tracos)); redesenharCaneta(c); c.atualizar();
     });
+    anotacoesOcultas=Boolean(montagem.anotacoesOcultas);atualizarBotaoAnotacoes();
     documento?.restaurar(montagem.documento);
     const seletorEspecial=document.querySelector('[data-mapa-especial]');
     if(montagem.especial==='utero-retrofletido'&&!seletorEspecial.querySelector('[value="utero-retrofletido"]')) {
@@ -1844,6 +1882,7 @@
     } finally {restaurandoMontagem=false; atualizarAlcasDiretas(); window.endocartaAtualizarLogoCoronal?.();}
   }
 
+  function duplaTemConteudo(){return ["coronal","sagital"].some(v=>{const mapa=mapasManuais.find(m=>m.dataset.mapaEditor===v);return window.endocartaAnastomoses.tem(v)||mapa.querySelector(".lesao-editavel")||canetas.get(v)?.tracos.length||documento?.temTexto(v)||fotografarOrgaos(v);});}
   function vistaTemConteudo() {
     return !(!window.endocartaAnastomoses.tem(vistaAtiva) && !camada.querySelector(".lesao-editavel") && !canetas.get(vistaAtiva)?.tracos.length && !documento?.temTexto(vistaAtiva) && !orgaosDaVista(vistaAtiva)?.alterado(vistaAtiva) && !window.endomapaUtero?.alterado(vistaAtiva) && !window.endomapaUteroCoronal?.alterado(vistaAtiva) && !window.endomapaTubas?.alterado(vistaAtiva) && vistaAtiva !== 'parede-abdominal' && vistaAtiva !== vistaFalha);
   }
@@ -1912,7 +1951,7 @@
     if (exportacaoEmAndamento || window.endomapaHistoricoManual?.ocupado()) return;
     if (!conferirIdentificacaoParaExportar()) return;
     estadoMapa.hidden = false;
-    if (!vistaTemConteudo()) {
+    if (!(paisagemAtiva()?duplaTemConteudo():vistaTemConteudo())) {
       estadoMapa.textContent = `Adicione pelo menos uma lesão, um texto ou um desenho à vista ${nomeDaVista(vistaAtiva)} antes de copiar a montagem.`;
       return;
     }
@@ -1925,7 +1964,7 @@
     estadoMapa.textContent = 'Preparando e registrando o mapa para copiar…';
     try {
       const registro = await window.endocartaExportacoes.copiar(async () => {
-        const imagem = await capturarMapa({ formato: 'image/png', divulgacao });
+        const imagem = await capturarMapa({ formato: 'image/png', divulgacao, paisagem:paisagemAtiva() });
         const bytes = Uint8Array.from(atob(imagem.split(',')[1]), caractere => caractere.charCodeAt(0));
         return new Blob([bytes], { type: 'image/png' });
       });
@@ -1944,15 +1983,15 @@
     const divulgacao = podeExportarDivulgacao && Boolean(exportarDivulgacao?.checked);
     if (!conferirIdentificacaoParaExportar()) return;
     estadoMapa.hidden = false;
-    if (!vistaTemConteudo()) {
+    if (!(paisagemAtiva()?duplaTemConteudo():vistaTemConteudo())) {
       estadoMapa.textContent = `Adicione pelo menos uma lesão, um texto ou um desenho à vista ${nomeDaVista(vistaDaCaptura)} antes de baixar a montagem.`;
       return;
     }
     definirExportacaoEmAndamento(true);
     estadoMapa.textContent = "Preparando a montagem com os nomes e as medidas…";
     try {
-      const imagem = await capturarMapa({ formato: `image/${formato}`, qualidade: 0.95, fundoBranco: formato === 'jpeg', divulgacao });
-      const registro = await baixarArquivoRegistrado({ endereco: imagem, nome: `endocarta-${divulgacao ? "divulgacao" : "manual"}-${vistaDaCaptura}.${formato === 'jpeg' ? 'jpg' : 'png'}`, formato, ferramenta: 'mapa' });
+      const imagem = await capturarMapa({ formato: `image/${formato}`, qualidade: 0.95, fundoBranco: formato === 'jpeg', divulgacao, paisagem:paisagemAtiva() });
+      const registro = await baixarArquivoRegistrado({ endereco: imagem, nome: `endocarta-${divulgacao ? "divulgacao" : "manual"}-${paisagemAtiva()?"coronal-sagital-paisagem":vistaDaCaptura}.${formato === 'jpeg' ? 'jpg' : 'png'}`, formato, ferramenta: 'mapa' });
       estadoMapa.hidden = false;
       estadoMapa.textContent = divulgacao
         ? `Vista ${nomeDaVista(vistaDaCaptura)} preparada para divulgação, sem logo, marca-d’água e assinatura. Confira o arquivo nos downloads.`
@@ -1986,7 +2025,7 @@
     if (botaoCopiar) botaoCopiar.disabled = ocupado;
     if (botaoJpeg) botaoJpeg.disabled = ocupado;
     if (botaoPdf) botaoPdf.disabled = ocupado;
-    if (exportarDivulgacao) exportarDivulgacao.disabled = ocupado;
+    if (exportarDivulgacao) exportarDivulgacao.disabled = ocupado;document.querySelector("[data-exportar-paisagem]").disabled=ocupado;
     if (opcaoEscalaCinza) opcaoEscalaCinza.disabled = ocupado;
     if (controleTransparenciaCinza) controleTransparenciaCinza.disabled = ocupado || !opcaoEscalaCinza?.checked;
   }
@@ -2022,8 +2061,8 @@
     const transparenciaCinza = obterTransparenciaCinza();
     const divulgacao = podeExportarDivulgacao && Boolean(exportarDivulgacao?.checked);
     const opcaoVistas = document.querySelector('input[name="vistas-editor"]:checked')?.value || vistaAtiva;
-    const vistas = vistasDaEscolha(opcaoVistas);
-    const escolha = vistas.length === 2 && opcaoVistas === 'especiais' ? `${vistas[0]}-sagital` : resolverVista(opcaoVistas);
+    const vistas = paisagemAtiva() ? ["coronal", "sagital"] : vistasDaEscolha(opcaoVistas);
+    const escolha = paisagemAtiva()?"coronal-sagital-paisagem":vistas.length === 2 && opcaoVistas === 'especiais' ? `${vistas[0]}-sagital` : resolverVista(opcaoVistas);
     if (!conferirIdentificacaoParaExportar()) return;
     estadoMapa.hidden = false;
     definirExportacaoEmAndamento(true);
@@ -2048,6 +2087,7 @@
         if (captura.caneta) canvas.getContext("2d").drawImage(captura.caneta, 0, 0, canvas.width, canvas.height);
         paginas.push({ vista: captura.vista, canvas: documento?.compor(canvas, captura.documento, captura.vista, c => finalizarFolha(c, captura.vista, captura.assinatura,captura.identidadeContatos)) || finalizarFolha(canvas, captura.vista, captura.assinatura,captura.identidadeContatos) });
       }
+      if (paisagemAtiva()) paginas.splice(0, paginas.length, {canvas: juntarMapas(paginas.map(p=>p.canvas)), paisagem:true});
       const arquivo = window.endomapaGerarPdfA4(paginas);
       const endereco = URL.createObjectURL(arquivo);
       let registro;
@@ -2078,9 +2118,14 @@
     return folha;
   }
 
+  document.querySelector("[data-exportar-paisagem]").addEventListener("change",()=>{if(paisagemAtiva()){botaoPdf.textContent="Gerar PDF A4 paisagem";botaoBaixar.textContent="Baixar dois mapas (PNG)";botaoJpeg.textContent="Baixar dois mapas (JPEG)";botaoCopiar.textContent="Copiar dois mapas";}else{botaoPdf.textContent="Gerar PDF A4";botaoBaixar.textContent=`Baixar vista ${nomeDaVista(vistaAtiva)} (PNG)`;botaoJpeg.textContent=`Baixar vista ${nomeDaVista(vistaAtiva)} (JPEG)`;botaoCopiar.textContent="Copiar mapa";}});
+  function paisagemAtiva(){return Boolean(document.querySelector("[data-exportar-paisagem]")?.checked);}
+  function juntarMapas(mapas){const c=document.createElement("canvas");c.height=Math.max(...mapas.map(m=>m.height));c.width=Math.round(c.height*297/210);const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);mapas.forEach((m,i)=>{const escala=Math.min(c.width/2/m.width,c.height/m.height);const w=m.width*escala,h=m.height*escala;ctx.drawImage(m,i*c.width/2+(c.width/2-w)/2,(c.height-h)/2,w,h)});return c;}
+  async function capturarPaisagem(opcoes){const paginas=[];for(const vista of ["coronal","sagital"]){const c=mapasManuais.find(m=>m.dataset.mapaEditor===vista).querySelector("[data-camada-editor]");const lesoes=fotografarLesoes(c),assinatura=opcoes.divulgacao?null:fotografarAssinatura(c),caneta=fotografarCaneta(c),identidadeContatos=window.endocartaIdentidade?.capturar(vista)?.endocarta;let {canvas}=await renderizarMontagem(lesoes,{...opcoes,anastomoses:window.endocartaAnastomoses.capturar(vista),identidadeContatos},false,obterFonteDaBase(c,opcoes.divulgacao),assinatura,caneta,fotografarOrgaos(vista));desenharRotulos(canvas.getContext("2d"),canvas,lesoes);desenharRotulos(canvas.getContext("2d"),canvas,window.endocartaAnastomoses.capturarRotulos(vista));if(caneta)canvas.getContext("2d").drawImage(caneta,0,0,canvas.width,canvas.height);canvas=documento?.compor(canvas,documento.capturar(true),vista,x=>finalizarFolha(x,vista,assinatura,identidadeContatos))||canvas;paginas.push(canvas);}return juntarMapas(paginas).toDataURL(opcoes.formato,opcoes.qualidade);}
   async function capturarMapa(opcoes = {}) {
     await window.endocartaVisualizacaoUtero?.aguardar();
     opcoes = { ...opcoes, divulgacao: podeExportarDivulgacao && Boolean(opcoes.divulgacao) };
+    if(opcoes.paisagem) return capturarPaisagem(opcoes);
     const lesoes = fotografarLesoes();
     const dadosDocumento = documento?.capturar(true);
     const vistaDocumento = vistaAtiva;

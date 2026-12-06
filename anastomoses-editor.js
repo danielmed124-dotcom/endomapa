@@ -12,7 +12,7 @@
   const views=new Map(),engines={}, selections=new Map();let active='coronal', callbacks={}, sequence=0, annotationsHidden=false;
   const allowed=(kind,view)=>['linear','discoide-coronal','segmentar-coronal'].includes(kind)?pelvic.has(view):['discoide','linear-sagital','segmentar-sagital'].includes(kind)&&view==='sagital';
   const root=document.createElement('section');root.className='anastomoses';root.setAttribute('aria-label','Alterações pós cirúrgicas (anastomoses)');
-  root.innerHTML='<h3>Alterações pós cirúrgicas (anastomoses)</h3><div class="anastomoses-opcoes"></div><p data-anastomoses-aviso role="status"></p><div data-anastomoses-ajustes hidden><label>Representação inserida<select data-anastomoses-selecao></select></label><label>Posição <output data-anastomoses-valor></output><input data-anastomoses-posicao type="range" max="100" step="1"></label><label data-anastomoses-comprimento><span data-anastomoses-rotulo>Comprimento</span> <output data-anastomoses-quantidade></output><input data-anastomoses-tamanho type="range" min="50" max="400" step="1"></label><label>Distância da borda anal (cm)<input type="text" inputmode="decimal" maxlength="12" placeholder="Ex.: 12,5" data-anastomoses-distancia></label><button class="botao botao--secundario" type="button" data-anastomoses-remover>Remover representação</button></div>';
+  root.innerHTML='<h3>Alterações pós cirúrgicas (anastomoses)</h3><div class="anastomoses-opcoes"></div><p data-anastomoses-aviso role="status"></p><div data-anastomoses-ajustes hidden><label>Representação inserida<select data-anastomoses-selecao></select></label><label>Posição <output data-anastomoses-valor></output><input data-anastomoses-posicao type="range" max="100" step="1"></label><label data-anastomoses-comprimento><span data-anastomoses-rotulo>Comprimento</span> <output data-anastomoses-quantidade></output><input data-anastomoses-tamanho type="range" min="50" max="400" step="1"></label><label>Distância da borda anal (cm)<input type="text" inputmode="decimal" maxlength="12" placeholder="Ex.: 12,5" data-anastomoses-distancia></label><button class="botao botao--secundario" type="button" data-anastomoses-editar-legenda>Editar texto completo da legenda</button><button class="botao botao--secundario" type="button" data-anastomoses-remover>Remover representação</button></div>';
   const library=document.querySelector('.biblioteca-lesoes__lista');
   const lastAdhesion=[...library.querySelectorAll('[data-modelo]')].filter(b=>/^Aderência/i.test(b.dataset.nome)).at(-1);
   if(lastAdhesion)lastAdhesion.after(root);else library.append(root);
@@ -41,6 +41,7 @@
       if(!def||!allowed(item.kind,id)||typeof item.id!=='string'||!/^[a-z0-9-]{1,60}$/.test(item.id)||ids.has(item.id)||!Number.isFinite(item.position)||item.position<def.min||item.position>100||(def.size!==undefined&&(!Number.isFinite(item.size)||item.size<(def.directCount?1:50)||item.size>(def.directCount?def.max:400)||(def.directCount&&!Number.isInteger(item.size))))||(def.size===undefined&&item.size!==undefined))throw Error('Representação intestinal incompatível com esta vista ou com os limites aprovados.');
       if(item.distanciaBordaAnal!==undefined&&(typeof item.distanciaBordaAnal!=='string'||item.distanciaBordaAnal.length>12||(item.distanciaBordaAnal!==''&&!/^(?:\d+(?:[,.]\d*)?|[,.]\d+)$/.test(item.distanciaBordaAnal))))throw Error('Distância da borda anal inválida.');
       if(item.rotulo!==undefined&&(!item.rotulo||!Number.isFinite(item.rotulo.x)||!Number.isFinite(item.rotulo.y)||item.rotulo.x<0||item.rotulo.x>100||item.rotulo.y<0||item.rotulo.y>100))throw Error('Posição do nome inválida.');
+      if(item.textoPersonalizado!==undefined&&(typeof item.textoPersonalizado!=="string"||item.textoPersonalizado.length>1000))throw Error("Legenda inválida.");
       ids.add(item.id);
     }
   }
@@ -74,6 +75,7 @@
       else updateUI();
     }else updateLabels(id);
   }
+  $("[data-anastomoses-editar-legenda]").onclick=()=>{const item=selected();if(item)editarLegenda(active,item.id);};
   select.onchange=()=>{selections.set(active,select.value);if(selected())deactivateOthers();updateUI()};
   position.oninput=()=>{const i=selected();if(i)set(active,i.id,{position:+position.value})};
   distance.oninput=()=>{const i=selected();if(!i)return;distance.value=callbacks.limparMedida(distance.value);const value=callbacks.numeroIntestinal(distance.value)?distance.value:'';set(active,i.id,{distanciaBordaAnal:value});};
@@ -95,8 +97,9 @@
     const lines=[name];
     if(item.distanciaBordaAnal){lines.push('Distância da borda anal:',callbacks.formatarMedida(item.distanciaBordaAnal)+' cm');}
     const target=item.rotulo||{x:x>65?x-22:x+24,y:Math.max(5,y-10)};
-    return {lines,dataset:{x,y,medidaX:target.x,medidaY:target.y}};
+    return {lines:typeof item.textoPersonalizado==="string"?item.textoPersonalizado.split("\n").filter(Boolean):lines,dataset:{x,y,medidaX:target.x,medidaY:target.y}};
   }
+  function editarLegenda(id,itemId,e){const v=views.get(id),item=v.items.find(i=>i.id===itemId),label=v.labels.querySelector(`[data-medida-id="${itemId}"]`);if(!item||!label)return;label.parentElement.hidden=false;window.endocartaEditarLegenda(label,labelData(item).lines.join("\n"),(texto,terminou)=>{const atual=v.items.find(i=>i.id===itemId);if(!atual)return;if(terminou)set(id,itemId,{textoPersonalizado:texto});else atual.textoPersonalizado=texto;},e);}
   function updateLabels(id){
     const v=views.get(id);if(!v)return;
     const area=v.labels.getBoundingClientRect();
@@ -111,16 +114,17 @@
         const dot=document.createElement('span');dot.className='anastomoses-ponto';
         const label=document.createElement('span');label.className='medida-lesao-editavel';label.dataset.medidaId=item.id;label.setAttribute('aria-label','Arraste para mover o nome e a distância');
         group.append(svg,label,dot);v.labels.append(group);
-        label.onpointerdown=e=>{e.preventDefault();e.stopPropagation();active=id;selections.set(id,item.id);deactivateOthers();updateUI();label.setPointerCapture(e.pointerId);};
+        let inicio; label.addEventListener("pointerdown",e=>inicio=[e.clientX,e.clientY]); label.addEventListener("click",e=>{if(!label.isContentEditable&&inicio&&Math.hypot(e.clientX-inicio[0],e.clientY-inicio[1])<5)editarLegenda(id,item.id,e);});
+        label.onpointerdown=e=>{if(label.isContentEditable){e.stopPropagation();return;}e.preventDefault();e.stopPropagation();active=id;selections.set(id,item.id);deactivateOthers();updateUI();label.setPointerCapture(e.pointerId);};
         label.onpointermove=e=>{
-          if(!label.hasPointerCapture(e.pointerId))return;
+          if(!label.hasPointerCapture(e.pointerId)||!inicio||Math.hypot(e.clientX-inicio[0],e.clientY-inicio[1])<5)return;
           const r=v.labels.getBoundingClientRect();if(!r.width||!r.height)return;
           const x=Math.max(4,Math.min(96,(e.clientX-r.left)/r.width*100)),y=Math.max(4,Math.min(96,(e.clientY-r.top)/r.height*100));
           set(id,item.id,{rotulo:{x,y}});
         };
       }
       const {lines,dataset:d}=labelData(item),[svg,label,dot]=group.children,line=svg.firstElementChild;
-      group.hidden=annotationsHidden;label.textContent=lines.join('\n');
+      if(label.isContentEditable)continue;group.hidden=annotationsHidden||!lines.length;label.textContent=lines.join('\n');
       const mx=area.width?(label.offsetWidth/2+4)/area.width*100:0,my=area.height?(label.offsetHeight+4)/area.height*100:0;
       const tx=Math.max(mx,Math.min(100-mx,d.medidaX)),ty=Math.max(1,Math.min(100-my,d.medidaY));
       label.style.left=tx+'%';label.style.top=ty+'%';

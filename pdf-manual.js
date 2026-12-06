@@ -6,11 +6,11 @@
       throw new Error("Não foi possível iniciar o PDF.");
     }
     const pdf = new window.jspdf.jsPDF({
-      orientation: "portrait", unit: "mm", format: "a4", compress: true,
+      orientation: paginas[0].paisagem ? "landscape" : "portrait", unit: "mm", format: "a4", compress: true,
     });
     pdf.setProperties({ title: "Endocarta - mapa manual", creator: "Endocarta" });
     paginas.forEach(function (pagina, indice) {
-      if (indice) pdf.addPage("a4", "portrait");
+      if (indice) pdf.addPage("a4", pagina.paisagem ? "landscape" : "portrait");
       const larguraPagina = pdf.internal.pageSize.getWidth();
       const alturaPagina = pdf.internal.pageSize.getHeight();
       const { canvas } = pagina;
