@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mioma submucoso — prévia Endocarta</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf0e9;font:16px system-ui;color:#25362c}header{background:#243b31;padding:14px 20px;color:#f5f2e9}header b{font:28px Georgia,serif}header b span{color:#acbb8d}main{max-width:720px;margin:auto;padding:12px}h1{font-size:21px;margin:6px 0}p{margin:8px 0;font-size:14px}button,select{font:inherit;border:1px solid #aab5a6;border-radius:8px;background:white;color:inherit;padding:9px}button[aria-pressed=true]{background:#315c45;color:white} .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:9px 0}label{font-size:14px}input[type=range]{width:100%;accent-color:#315c45}.map{position:relative;background:white;border-radius:12px;overflow:hidden;touch-action:none}canvas{display:block;width:100%;height:auto;touch-action:none}#status{font-weight:600;color:#315c45}#modelos img{width:39px;height:39px;object-fit:contain;vertical-align:middle}#modelos button{padding:3px 7px}
+</style></head><body><header><b>Endo<span>carta</span></b> · Prévia V8</header><main>
+<h1>Mioma submucoso</h1><p>Arraste o mioma sobre o mapa. A parede em contato pode se curvar para dentro ou para fora, preservando a parede oposta. Ao afastar, volta ao normal.</p>
+<div class="row"><button id="coronal" aria-pressed="true">Coronal</button><button id="sagital" aria-pressed="false">Sagital</button><button id="reset">Restaurar posição</button></div>
+<label>Escolha a imagem existente do mioma:</label><div id="modelos" class="row"></div>
+<label for="size">Tamanho do mioma</label><input id="size" type="range" min="15" max="145" value="90">
+<div class="row"><button id="ativo" aria-pressed="true">Deformação ligada</button><span id="status" aria-live="polite"></span></div>
+<div class="map"><canvas id="map" aria-label="Mapa do útero com mioma arrastável" tabindex="0"></canvas></div>
+<p>Prévia externa de teste, separada do aplicativo principal. A deformação é ilustrativa e não representa uma simulação clínica quantitativa.</p>
+</main><script src="previa-v8.js"></script></body></html>
+
+
+
+
+
+
+
