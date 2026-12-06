@@ -117,8 +117,8 @@
       const estado = vistas[id] = { textos: [], previa, camada, selecionado: null, barra };
       const edicao = barra.querySelector('[data-edicao-texto]');
       const campo = barra.querySelector('textarea');
-      function selecionar(item) {
-        ativar(id); estado.selecionado = item; edicao.hidden = !item;
+      function selecionar(item, navegar = true) {
+        if(navegar)ativar(id); estado.selecionado = item; edicao.hidden = !item;
         if (item) campo.value = item.texto;
       }
       estado.selecionar = selecionar;
@@ -198,7 +198,8 @@
         formulario(); atualizarCabecalho();
       },
       limpar(id) { vistas[id].textos = []; vistas[id].selecionar(null); desenhar(id); },
-      apagarTexto(id,x,y){const e=vistas[id];const botoes=[...e.camada.children];e.textos=e.textos.filter((t,i)=>{const r=botoes[i]?.getBoundingClientRect();return !r||x<r.left||x>r.right||y<r.top||y>r.bottom});e.selecionar(null);desenhar(id);},
+      apagarTexto(id,x,y){const e=vistas[id];const botoes=[...e.camada.children];e.textos=e.textos.filter((t,i)=>{const r=botoes[i]?.getBoundingClientRect();return !r||x<r.left||x>r.right||y<r.top||y>r.bottom});e.selecionar(null,false);desenhar(id);},
+      restaurarTextos(id,textos){const e=vistas[id];e.textos=copiar(textos||[]);e.selecionar(null,false);desenhar(id);},
       temTexto: id => vistas[id].textos.some(t => t.texto.trim()),
       compor(canvas, dados, id, finalizar = c => c) {
         if (!dados) return finalizar(canvas);

@@ -14,7 +14,7 @@
   const campoFigo = document.querySelector('[data-campo-figo]');
   controleFigo?.addEventListener('change', () => {
     if (!selecionada || !ehLeiomioma(selecionada)) return;
-    selecionada.dataset.figo = controleFigo.value;
+    atualizarDadosDaLegenda(selecionada,()=>{selecionada.dataset.figo = controleFigo.value;});
     atualizarTodasAsLinhas();
   });
   const camposIntestinais=['distanciaBordaAnal','extensaoCircunferencial','profundidadeParietal'];
@@ -29,7 +29,7 @@
         campo.value=limparMedida(campo.value);
         if(chave==='extensaoCircunferencial'&&Number(campo.value.replace(',','.'))>100)campo.value='100';
       }
-      selecionada.dataset[chave]=chave==='profundidadeParietal'?campo.value:(numeroIntestinal(campo.value)?campo.value:'');
+      atualizarDadosDaLegenda(selecionada,()=>{selecionada.dataset[chave]=chave==='profundidadeParietal'?campo.value:(numeroIntestinal(campo.value)?campo.value:'');});
       atualizarRotuloDeMedidas(selecionada);
     });
   });
@@ -222,7 +222,7 @@
     };
     desfazer.addEventListener('click', () => {
       estado.finalizarBorracha();
-      const anterior=historico.pop();if(anterior?.tracos){estado.tracos=anterior.tracos;redesenharCaneta(estado);estado.atualizar();}if(anterior?.textos)documento?.restaurar(anterior.textos);anterior?.legendas?.forEach((v,l)=>{if(v===undefined)delete l.dataset.textoPersonalizado;else l.dataset.textoPersonalizado=v;atualizarRotuloDeMedidas(l)});anterior?.anastomoses?.forEach((v,id)=>window.endocartaAnastomoses.ajustar(mapa.dataset.mapaEditor,id,{textoPersonalizado:v}));
+      const anterior=historico.pop();if(anterior?.tracos){estado.tracos=anterior.tracos;redesenharCaneta(estado);estado.atualizar();}if(anterior?.textos)documento?.restaurarTextos(mapa.dataset.mapaEditor,anterior.textos.textos[mapa.dataset.mapaEditor]);anterior?.legendas?.forEach((v,l)=>{if(v===undefined)delete l.dataset.textoPersonalizado;else l.dataset.textoPersonalizado=v;atualizarRotuloDeMedidas(l)});anterior?.anastomoses?.forEach((v,id)=>window.endocartaAnastomoses.ajustar(mapa.dataset.mapaEditor,id,{textoPersonalizado:v}));
       anterior?.antes.forEach((dados, lesao) => {
         if (!lesao.isConnected) return;
         if (dados === undefined) delete lesao.dataset.apagamentos; else lesao.dataset.apagamentos = dados;
@@ -1325,7 +1325,6 @@
     lesao.focus({ preventScroll: true });
     lesao.setPointerCapture(evento.pointerId);
     const mover = function (movimento) {
-      if(Math.hypot(movimento.clientX-inicio[0], movimento.clientY-inicio[1]) < 5) return; rotulo.dataset.arrastou = "true";
       const area = camadaDoMovimento.getBoundingClientRect();
       if (!area.width || !area.height) return;
       lesao.dataset.x = limitar(((movimento.clientX - area.left) / area.width) * 100, 3, 97).toFixed(1);
@@ -1377,7 +1376,7 @@
     const campo = evento.currentTarget;
     campo.value = limparMedida(campo.value);
     // A montagem continua armazenando centímetros, inclusive para mapas antigos.
-    selecionada.dataset[`medida${campo.dataset.medida}`] = converterMedida(campo.value, unidadeMedidas === 'mm' ? 0.1 : 1);
+    atualizarDadosDaLegenda(selecionada,()=>{selecionada.dataset[`medida${campo.dataset.medida}`] = converterMedida(campo.value, unidadeMedidas === 'mm' ? 0.1 : 1);});
     atualizarRotuloDeMedidas(selecionada);
   }
 
@@ -1425,11 +1424,17 @@
     return /^Leiomioma\b/i.test(normalizarNomeLesao(lesao.dataset.nome));
   }
 
-  function linhasDoRotulo(lesao, grupo) {
+  function atualizarDadosDaLegenda(lesao,alterar) {
+    const personalizado=lesao.dataset.textoPersonalizado;
+    const antes=personalizado!==undefined?linhasDoRotulo(lesao,undefined,true):null;
+    alterar();
+    if(antes)lesao.dataset.textoPersonalizado=window.endocartaSincronizarLegenda(personalizado,antes,linhasDoRotulo(lesao,undefined,true));
+  }
+  function linhasDoRotulo(lesao, grupo, automatico = false) {
     // Exportações usam a escolha capturada no clique, mesmo se o botão mudar depois.
     if (lesao.linhasAnastomose) return lesao.linhasAnastomose;
-    if (lesao.anotacoesOcultas ?? anotacoesOcultas) return [];
-    if (lesao.dataset.textoPersonalizado !== undefined) return lesao.dataset.textoPersonalizado.split("\n").filter(Boolean);
+    if (!automatico && (lesao.anotacoesOcultas ?? anotacoesOcultas)) return [];
+    if (!automatico && lesao.dataset.textoPersonalizado !== undefined) return lesao.dataset.textoPersonalizado.split("\n").filter(Boolean);
     let nome = (lesao.dataset.nomeNoMapa || "").trim();
     const itens = grupo || Array.from(lesao.closest?.('[data-camada-editor]')?.querySelectorAll('.lesao-editavel') || []);
     const primeiro = ehFoliculo(lesao) ? itens.find(item => ehFoliculo(item) && (item.dataset.nomeNoMapa || '').trim().toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR')) : null;
@@ -1464,7 +1469,7 @@
   function editarLegenda(lesao,evento) {
     if(anotacoesOcultas){anotacoesOcultas=false;atualizarBotaoAnotacoes();}
     const el=lesao.closest("[data-camada-editor]")?.querySelector(`[data-medida-id="${lesao.dataset.id}"]`);
-    window.endocartaEditarLegenda(el,lesao.dataset.textoPersonalizado??linhasDoRotulo(lesao).join("\n"),(valor,terminou)=>{lesao.dataset.textoPersonalizado=valor;if(terminou)atualizarRotuloDeMedidas(lesao);},evento);
+    window.endocartaEditarLegenda(el,lesao.dataset.textoPersonalizado??linhasDoRotulo(lesao).join("\n"),(valor,terminou,alterado)=>{if(alterado)lesao.dataset.textoPersonalizado=valor;if(terminou)atualizarRotuloDeMedidas(lesao);},evento);
   }
   function iniciarMovimentoDaMedida(evento) {
     const rotulo = evento.currentTarget;

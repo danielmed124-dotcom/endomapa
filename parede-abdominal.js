@@ -83,8 +83,10 @@
   const nomeAxial=edicaoAxial.querySelector('[data-axial-nome]'),camposAxiais=[...edicaoAxial.querySelectorAll('[data-axial-medida]')];
   const nomeDoAxial=()=>axial().nome??'Endometrioma de parede';
   const posicaoRotulo=()=>axial().rotulo??posicaoInicialRotulo();
-  nomeAxial.oninput=()=>{estado.axial={...axial(),nome:nomeAxial.value};desenhar();};
-  camposAxiais.forEach(campo=>campo.oninput=()=>{const partes=campo.value.replace('.',',').replace(/[^0-9,]/g,'').split(',');campo.value=(partes.length>1?partes.shift()+','+partes.join('').slice(0,2):partes[0]).slice(0,12);estado.axial={...axial(),['medida'+campo.dataset.axialMedida]:armazenar(campo.value)};desenhar();});
+  function linhasAxiaisAutomaticas(a){const valores=[a.medida1,a.medida2,a.medida3].filter(Boolean).map(formatar);return [(a.nome??'Endometrioma de parede').trim(),valores.length?valores.join(' × ')+' '+unidade:''].filter(Boolean);}
+  function atualizarDadosAxiais(dados){const antes=axial(),depois={...antes,...dados};if(typeof antes.textoPersonalizado==='string')depois.textoPersonalizado=window.endocartaSincronizarLegenda(antes.textoPersonalizado,linhasAxiaisAutomaticas(antes),linhasAxiaisAutomaticas(depois));estado.axial=depois;desenhar();}
+  nomeAxial.oninput=()=>{atualizarDadosAxiais({nome:nomeAxial.value});};
+  camposAxiais.forEach(campo=>campo.oninput=()=>{const partes=campo.value.replace('.',',').replace(/[^0-9,]/g,'').split(',');campo.value=(partes.length>1?partes.shift()+','+partes.join('').slice(0,2):partes[0]).slice(0,12);atualizarDadosAxiais({['medida'+campo.dataset.axialMedida]:armazenar(campo.value)});});
   edicaoAxial.querySelector('[data-axial-texto]').onclick=()=>{
     window.dispatchEvent(new Event('endomapa:movimentar-parede'));
     const barra=document.querySelector('[data-textos-vista="parede-abdominal"]');barra.querySelector('[data-adicionar-texto]').click();barra.scrollIntoView({block:'center',behavior:'smooth'});
@@ -93,7 +95,7 @@
   const telaRotulo=document.createElement('canvas');telaRotulo.width=1086;telaRotulo.height=1448;telaRotulo.dataset.paredeAnotacoes='';mapa.append(telaRotulo);
   let anotacoesOcultas=false;
   function moverRotulo(x,y){estado.axial={...axial(),rotulo:{x:Math.max(13,Math.min(87,x)),y:Math.max(2,Math.min(85,y))}};desenhar();}
-  let inicioToqueAxial;rotuloAxial.addEventListener('click',e=>{if(rotuloAxial.isContentEditable||!inicioToqueAxial||Math.hypot(e.clientX-inicioToqueAxial[0],e.clientY-inicioToqueAxial[1])>=5)return;const par=estado.axial?.parId;window.endocartaEditarLegenda(rotuloAxial,rotuloAxial.textContent,(texto,terminou)=>{if(!estado.axial||estado.axial.parId!==par)return;estado.axial.textoPersonalizado=texto;if(terminou)desenhar();},e);});
+  let inicioToqueAxial;rotuloAxial.addEventListener('click',e=>{if(rotuloAxial.isContentEditable||!inicioToqueAxial||Math.hypot(e.clientX-inicioToqueAxial[0],e.clientY-inicioToqueAxial[1])>=5)return;const par=estado.axial?.parId;window.endocartaEditarLegenda(rotuloAxial,rotuloAxial.textContent,(texto,terminou,alterado)=>{if(!estado.axial||estado.axial.parId!==par)return;if(alterado)estado.axial.textoPersonalizado=texto;if(terminou)desenhar();},e);});
   rotuloAxial.addEventListener('pointerdown',e=>{if(rotuloAxial.isContentEditable){e.stopPropagation();return;}inicioToqueAxial=[e.clientX,e.clientY];if(e.button!==0||e.isPrimary===false)return;e.preventDefault();e.stopPropagation();window.dispatchEvent(new Event('endomapa:movimentar-parede'));rotuloAxial.focus({preventScroll:true});rotuloAxial.setPointerCapture(e.pointerId);const inicio={...posicaoRotulo()},r=mapa.getBoundingClientRect(),px=e.clientX,py=e.clientY;
     const mover=e=>{if(Math.hypot(e.clientX-px,e.clientY-py)<5)return;moverRotulo(inicio.x+(e.clientX-px)/r.width*100,inicio.y+(e.clientY-py)/r.height*100);};
     const fim=()=>{rotuloAxial.removeEventListener('pointermove',mover);rotuloAxial.removeEventListener('pointerup',fim);rotuloAxial.removeEventListener('pointercancel',fim);};rotuloAxial.addEventListener('pointermove',mover);rotuloAxial.addEventListener('pointerup',fim);rotuloAxial.addEventListener('pointercancel',fim);
@@ -104,7 +106,7 @@
     if(!rotuloAxial.isContentEditable)rotuloAxial.hidden=true;
     for(const a of todosAxiais()){
     const ativo=a===estado.axial,pos=a.rotulo??posicaoInicialRotulo(),valores=[a.medida1,a.medida2,a.medida3].filter(Boolean).map(formatar);
-    const texto=a.textoPersonalizado??[(a.nome??'Endometrioma de parede').trim(),valores.length?valores.join(' × ')+' '+unidade:''].filter(Boolean).join('\n');
+    const texto=a.textoPersonalizado??linhasAxiaisAutomaticas(a).join('\n');
     if(!a.visivel||!estado.lupa||anotacoesOcultas||!texto)continue;
     if(ativo&&!rotuloAxial.isContentEditable){rotuloAxial.hidden=false;rotuloAxial.textContent=texto;rotuloAxial.style.left=pos.x+'%';rotuloAxial.style.top=pos.y+'%';}
     const css=getComputedStyle(rotuloAxial),escala=w/(mapa.clientWidth||600),fonte=parseFloat(css.fontSize)*escala,linha=fonte*1.15,padx=4*escala,pady=2*escala;

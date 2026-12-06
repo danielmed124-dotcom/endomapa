@@ -68,7 +68,9 @@
   function deactivateOthers(){window.endomapaTubas?.desativar();window.endomapaOrgaos?.paraVista?.(active)?.desativar();window.endomapaUtero?.desativar();window.endomapaUteroCoronal?.desativar();window.dispatchEvent(new CustomEvent('endocarta:editar-anastomose'));}
   function set(id,itemId,values) {
     const v=views.get(id),index=v.items.findIndex(i=>i.id===itemId);if(index<0)throw Error('Representação não encontrada.');
-    const updated={...v.items[index],...values};validate(id,[updated]);const previous=v.items[index];v.items[index]=updated;
+    const previous=v.items[index],updated={...previous,...values};
+    if(Object.hasOwn(values,'distanciaBordaAnal')&&typeof previous.textoPersonalizado==='string')updated.textoPersonalizado=window.endocartaSincronizarLegenda(previous.textoPersonalizado,labelData(previous,true).lines,labelData(updated,true).lines);
+    validate(id,[updated]);v.items[index]=updated;
     if(previous.position!==updated.position||previous.size!==updated.size){
       if(!v.frame)v.frame=requestAnimationFrame(()=>{v.frame=0;refresh(id);});
       if(Object.keys(values).length===1&&values.position!==undefined){position.value=updated.position;$('[data-anastomoses-valor]').textContent=Math.round(updated.position)+'%';}
@@ -90,16 +92,16 @@
     const ctx=canvas.getContext('2d');
     for(const item of items){const engine=engines[item.kind];if(!engine)throw Error('Aguarde o carregamento das representações.');const rendered=engine.render(canvas,item);ctx.drawImage(rendered,0,0,canvas.width,canvas.height);}
   }
-  function labelData(item){
+  function labelData(item,automatico=false){
     const engine=engines[item.kind];
     const a=engine.labelAnchor(item),x=a.x/engine.width*100,y=a.y/engine.height*100;
     const name='Anastomose '+definitions[item.kind].name.split(' (')[0].toLocaleLowerCase('pt-BR');
     const lines=[name];
     if(item.distanciaBordaAnal){lines.push('Distância da borda anal:',callbacks.formatarMedida(item.distanciaBordaAnal)+' cm');}
     const target=item.rotulo||{x:x>65?x-22:x+24,y:Math.max(5,y-10)};
-    return {lines:typeof item.textoPersonalizado==="string"?item.textoPersonalizado.split("\n").filter(Boolean):lines,dataset:{x,y,medidaX:target.x,medidaY:target.y}};
+    return {lines:!automatico&&typeof item.textoPersonalizado==="string"?item.textoPersonalizado.split("\n").filter(Boolean):lines,dataset:{x,y,medidaX:target.x,medidaY:target.y}};
   }
-  function editarLegenda(id,itemId,e){const v=views.get(id),item=v.items.find(i=>i.id===itemId),label=v.labels.querySelector(`[data-medida-id="${itemId}"]`);if(!item||!label)return;label.parentElement.hidden=false;window.endocartaEditarLegenda(label,labelData(item).lines.join("\n"),(texto,terminou)=>{const atual=v.items.find(i=>i.id===itemId);if(!atual)return;if(terminou)set(id,itemId,{textoPersonalizado:texto});else atual.textoPersonalizado=texto;},e);}
+  function editarLegenda(id,itemId,e){const v=views.get(id),item=v.items.find(i=>i.id===itemId),label=v.labels.querySelector(`[data-medida-id="${itemId}"]`);if(!item||!label)return;label.parentElement.hidden=false;window.endocartaEditarLegenda(label,labelData(item).lines.join("\n"),(texto,terminou,alterado)=>{const atual=v.items.find(i=>i.id===itemId);if(!atual)return;if(terminou){if(alterado)set(id,itemId,{textoPersonalizado:texto});else updateLabels(id);}else if(alterado)atual.textoPersonalizado=texto;},e);}
   function updateLabels(id){
     const v=views.get(id);if(!v)return;
     const area=v.labels.getBoundingClientRect();
