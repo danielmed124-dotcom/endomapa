@@ -46,7 +46,7 @@
       return resultado;
     }
     function estiloTexto(id) {
-      const amostra = document.createElement('span'); amostra.className = 'medida-lesao-editavel';
+      const amostra = document.createElement('span'); amostra.className = 'medida-lesao-editavel documento-amostra-texto';
       amostra.style.visibility = 'hidden'; vistas[id].camada.append(amostra);
       const css = getComputedStyle(amostra);
       const largura = vistas[id].camada.getBoundingClientRect().width || mapas.map(m => m.querySelector('.mapa-editor__desenho').getBoundingClientRect().width).find(Boolean) || 320;
@@ -179,6 +179,7 @@
     Object.values(vistas).forEach(v => observador.observe(v.camada));
     window.addEventListener('resize', () => Object.keys(vistas).forEach(desenhar));
     return {
+      atualizarFonte(){Object.keys(vistas).forEach(desenhar);},
       ativar(id) { Object.entries(vistas).forEach(([vista, estado]) => { estado.barra.hidden = vista !== id; }); },
       capturar: (aparencia = false) => copiar({ cabecalho, textos: Object.fromEntries(Object.entries(vistas).map(([id, v]) => [id, v.textos])), ...(aparencia ? { estilos: Object.fromEntries(Object.keys(vistas).map(id => [id, estiloTexto(id)])) } : {}) }),
       validar(dados) {

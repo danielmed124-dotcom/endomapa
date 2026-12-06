@@ -183,7 +183,13 @@ function aplicarPerfilMedico(perfil) {
 
   const desenharAssinatura = (assinatura) => {
     assinatura.replaceChildren();
-    assinatura.hidden = !primeiroNome;
+    const img=window.endocartaConfiguracoes?.assinaturaImagem?.(perfil), registros=registrosProfissionais(perfil);
+    const cfg=perfil.configuracoes||{},fontes=window.endocartaFontes,familia=cfg.assinatura_fonte||'caligrafica',tamanho=fontes.tamanho(cfg.assinatura_tamanho,1);
+    assinatura.classList.toggle('assinatura-com-imagem',Boolean(img));assinatura.classList.toggle('assinatura-com-registros',Boolean(registros.length));assinatura.classList.toggle('assinatura-fonte-formal',!img&&familia!=='caligrafica');
+    assinatura.style.fontFamily=img?'':fontes.css(familia,'caligrafica');assinatura.style.fontSize=img||tamanho===10?'':(tamanho/10)+'em';
+    assinatura.hidden = !primeiroNome&&!img&&!registros.length;
+    if(img){const el=img.cloneNode();el.alt='Assinatura visual';assinatura.append(el);adicionarRegistrosDOM(assinatura,registros);return;}
+    if(familia!=='caligrafica'){const texto=document.createElement('span');texto.textContent=primeiroNome;assinatura.append(texto);adicionarRegistrosDOM(assinatura,registros);return;}
 
     if (!primeiroNome) return;
 
@@ -196,6 +202,7 @@ function aplicarPerfilMedico(perfil) {
     restante.textContent = primeiroNome.slice(1);
 
     assinatura.append(inicial, restante);
+    adicionarRegistrosDOM(assinatura,registros);
   };
 
   assinaturasDosMapas.forEach(desenharAssinatura);
@@ -208,6 +215,22 @@ function aplicarPerfilMedico(perfil) {
 }
 
 // A mesma assinatura desenhada na tela é copiada para o PNG e para o PDF.
+function registrosProfissionais(perfil){
+  const cfg=perfil?.configuracoes||{},fontes=window.endocartaFontes;
+  const formatar=(prefixo,valor)=>{const t=String(valor||'').trim();return t?(new RegExp('^'+prefixo+'(?:\\b|[-/])','i').test(t)?t:`${prefixo} ${t}`):''};
+  const fonte=fontes.css(cfg.registros_fonte),tamanho=18*fontes.tamanho(cfg.registros_tamanho)/10;
+  return ['crm','rqe'].map(tipo=>({texto:formatar(tipo.toUpperCase(),cfg[tipo]),fonte,tamanho})).filter(r=>r.texto);
+}
+function textoRegistros(registros){return registros.map(r=>r.texto).join('  •  ');}
+function medirRegistros(ctx,canvas,registros){
+  if(!registros.length)return {largura:0,asc:0,desc:0};ctx.save();ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font=`${registros[0].tamanho}px ${registros[0].fonte}`;const m=ctx.measureText(textoRegistros(registros));const fator=Math.min(1,canvas.width*.62/Math.max(1,m.width));const largura=(m.actualBoundingBoxLeft+m.actualBoundingBoxRight)*fator;ctx.restore();return {largura,asc:m.actualBoundingBoxAscent,desc:m.actualBoundingBoxDescent,esquerda:m.actualBoundingBoxLeft*fator};
+}
+function disporRegistros(ctx,canvas,registros,x,larguraAssinatura,base){
+  const m=medirRegistros(ctx,canvas,registros),w=Math.max(larguraAssinatura,m.largura),centro=x+w/2;
+  const y=base+4+m.asc;return {xAssinatura:centro-larguraAssinatura/2,centro,y,largura:w,final:registros.length?y+m.desc:base};
+}
+function desenharRegistros(ctx,canvas,registros,centro,y){if(!registros.length)return;const m=medirRegistros(ctx,canvas,registros);ctx.save();ctx.fillStyle='rgba(161, 111, 32, 0.85)';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font=`${registros[0].tamanho}px ${registros[0].fonte}`;ctx.fillText(textoRegistros(registros),centro-m.largura/2+m.esquerda,y,canvas.width*.62);ctx.restore();}
+function adicionarRegistrosDOM(assinatura,registros){if(!registros.length)return;const pequeno=document.createElement('small');pequeno.textContent=textoRegistros(registros);pequeno.style.fontFamily=registros[0].fonte;pequeno.style.fontSize=(registros[0].tamanho/18*11)+'px';assinatura.append(pequeno);}
 function desenharAssinaturaManual(canvas, nome, indicarLados = false) {
   const contexto = canvas.getContext("2d");
   contexto.clearRect(0, 0, canvas.width, canvas.height);
@@ -241,35 +264,53 @@ function desenharAssinaturaManual(canvas, nome, indicarLados = false) {
     contexto.fillText('D', canvas.width * 0.976, canvas.height / 2);
     contexto.restore();
   }
-  if (!nome) {window.endocartaIdentidade?.ocultar(canvas,'assinatura');return;}
-
+  const imagemAssinatura=window.endocartaConfiguracoes?.assinaturaImagem?.(perfilDosLados);
+  const registros=registrosProfissionais(perfilDosLados);
+  if (!nome && !imagemAssinatura && !registros.length) {window.endocartaIdentidade?.ocultar(canvas,'assinatura');return;}
+  const x=canvas.width*.06,y=canvas.height*.94;
+  if(imagemAssinatura?.naturalWidth){
+    const tamanho=window.endocartaFontes.tamanho(perfilDosLados?.configuracoes?.assinatura_tamanho,1)/10;
+    const fator=Math.min(canvas.width*.38/imagemAssinatura.naturalWidth,canvas.height*.075/imagemAssinatura.naturalHeight)*tamanho;
+    const w=imagemAssinatura.naturalWidth*fator,h=imagemAssinatura.naturalHeight*fator,top=y-h+8;
+    const pos=disporRegistros(contexto,canvas,registros,x,w,top+h);
+    contexto.save();window.endocartaIdentidade?.transformar(canvas,contexto,'assinatura',{x,y:top,w:pos.largura,h:Math.max(h,pos.final-top+2)});
+    contexto.drawImage(imagemAssinatura,pos.xAssinatura,top,w,h);desenharRegistros(contexto,canvas,registros,pos.centro,pos.y);contexto.restore();return;
+  }
+  const cfg=perfilDosLados?.configuracoes||{},fontes=window.endocartaFontes,familia=cfg.assinatura_fonte||'caligrafica',fonte=fontes.css(familia,'caligrafica'),fatorFonte=fontes.tamanho(cfg.assinatura_tamanho,1)/10;
+  if(familia!=='caligrafica'){
+    contexto.save();contexto.font=`${36*fatorFonte}px ${fonte}`;contexto.textAlign='left';contexto.textBaseline='alphabetic';const m=contexto.measureText(nome),f=Math.min(1,canvas.width*.62/Math.max(m.width,1)),w=(m.actualBoundingBoxLeft+m.actualBoundingBoxRight)*f;const top=y-Math.max(42*fatorFonte,m.actualBoundingBoxAscent),base=y+m.actualBoundingBoxDescent;
+    const pos=disporRegistros(contexto,canvas,registros,x,w,base);
+    window.endocartaIdentidade?.transformar(canvas,contexto,'assinatura',{x,y:top,w:Math.max(pos.largura,30),h:Math.max(50*fatorFonte,pos.final-top+2)});
+    contexto.fillStyle='rgba(161, 111, 32, 0.85)';contexto.fillText(nome,registros.length?pos.xAssinatura+m.actualBoundingBoxLeft*f:x,y,canvas.width*.62);desenharRegistros(contexto,canvas,registros,pos.centro,pos.y);contexto.restore();return;
+  }
   contexto.save();
   contexto.fillStyle = "rgba(161, 111, 32, 0.62)";
-  const fonte = '"Segoe Script", "Lucida Handwriting", "Brush Script MT", cursive';
-  contexto.font = `italic 49px ${fonte}`;
-  const larguraInicial = contexto.measureText(nome.charAt(0)).width - 6;
-  contexto.font = `italic 28px ${fonte}`;
+  contexto.font = `italic ${49*fatorFonte}px ${fonte}`;
+  const larguraInicial = contexto.measureText(nome.charAt(0)).width - 6*fatorFonte;
+  contexto.font = `italic ${28*fatorFonte}px ${fonte}`;
   const largura = larguraInicial + contexto.measureText(nome.slice(1)).width;
   const escala = Math.min(1, canvas.width * 0.6 / Math.max(largura, 1));
-  const x=canvas.width*.06,y=canvas.height*.94;
-  window.endocartaIdentidade?.transformar(canvas,contexto,'assinatura',{x:x-4,y:y-56*escala,w:Math.max(30,largura*1.28*escala+12),h:(76+largura*.07)*escala});
-  contexto.translate(x,y); contexto.rotate(-3 * Math.PI / 180);
-  contexto.scale(escala, escala);
-  contexto.font = `italic 49px ${fonte}`;
-  contexto.fillText(nome.charAt(0), 0, 0);
-  contexto.font = `italic 28px ${fonte}`;
-  contexto.fillText(nome.slice(1), larguraInicial, 0);
-  const traco = contexto.createLinearGradient(0, 0, largura * 1.28, 0);
-  traco.addColorStop(0, "rgba(161, 111, 32, 0.58)");
-  traco.addColorStop(0.72, "rgba(161, 111, 32, 0.5)");
-  traco.addColorStop(1, "rgba(161, 111, 32, 0)");
-  contexto.strokeStyle = traco;
-  contexto.lineWidth = 2;
-  contexto.beginPath();
-  contexto.moveTo(largura * 0.08, 10);
-  contexto.lineTo(largura * 1.28, 5);
-  contexto.stroke();
-  contexto.restore();
+  const topo=y-56*escala*fatorFonte;
+  function desenharCaligrafia(ctx,x,y){
+    ctx.save();ctx.fillStyle="rgba(161, 111, 32, 0.62)";ctx.translate(x,y);ctx.rotate(-3*Math.PI/180);ctx.scale(escala,escala);
+    ctx.font=`italic ${49*fatorFonte}px ${fonte}`;ctx.fillText(nome.charAt(0),0,0);ctx.font=`italic ${28*fatorFonte}px ${fonte}`;ctx.fillText(nome.slice(1),larguraInicial,0);
+    const traco=ctx.createLinearGradient(0,0,largura*1.28,0);traco.addColorStop(0,"rgba(161, 111, 32, 0.58)");traco.addColorStop(.72,"rgba(161, 111, 32, 0.5)");traco.addColorStop(1,"rgba(161, 111, 32, 0)");ctx.strokeStyle=traco;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(largura*.08,10);ctx.lineTo(largura*1.28,5);ctx.stroke();ctx.restore();
+  }
+  if(!registros.length){
+    window.endocartaIdentidade?.transformar(canvas,contexto,'assinatura',{x:x-4,y:topo,w:Math.max(30,largura*1.28*escala+12),h:(76*fatorFonte+largura*.07)*escala});
+    desenharCaligrafia(contexto,x,y);contexto.restore();return;
+  }
+  // O traço decorativo e a rotação fazem o centro visual diferir da largura tipográfica.
+  // Mede a assinatura real em uma área pequena, sem rasterizar a folha inteira.
+  const tinta=document.createElement('canvas'),margem=32,baseLocal=Math.ceil(80*fatorFonte*escala+largura*1.28*escala*.065+margem);
+  tinta.width=Math.max(1,Math.ceil(largura*1.28*escala+2*margem+20));tinta.height=Math.max(1,Math.ceil(baseLocal+36*fatorFonte*escala+margem));
+  const tc=tinta.getContext('2d',{willReadFrequently:true});desenharCaligrafia(tc,margem,baseLocal);
+  const pixels=tc.getImageData(0,0,tinta.width,tinta.height).data;let x0=tinta.width,x1=-1,y0=tinta.height,y1=-1;
+  for(let yy=0;yy<tinta.height;yy++)for(let xx=0;xx<tinta.width;xx++)if(pixels[(yy*tinta.width+xx)*4+3]>=32){x0=Math.min(x0,xx);x1=Math.max(x1,xx);y0=Math.min(y0,yy);y1=Math.max(y1,yy);}
+  if(x1<x0){contexto.restore();return;}
+  const pos=disporRegistros(contexto,canvas,registros,x,x1-x0+1,y+y1-baseLocal),origemX=pos.xAssinatura-x0,origemY=y-baseLocal,limiteTopo=origemY+y0;
+  window.endocartaIdentidade?.transformar(canvas,contexto,'assinatura',{x:x-4,y:limiteTopo-4,w:Math.max(30,pos.largura+8),h:Math.max(20,pos.final-limiteTopo+8)});
+  contexto.drawImage(tinta,origemX,origemY);desenharRegistros(contexto,canvas,registros,pos.centro,pos.y);contexto.restore();
 }
 
 function aplicarVistas() {

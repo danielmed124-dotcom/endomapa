@@ -634,7 +634,10 @@
   function atualizarFonteLesoes(perfil) {
     const acrescimo = perfil?.acrescimo_fonte_lesoes_pt === 2 ? '2pt' : '0pt';
     document.body.style.setProperty('--acrescimo-fonte-lesoes', acrescimo);
-    atualizarTodasAsLinhas();
+    const fator=valor=>Number.isInteger(valor)&&valor>=8&&valor<=15?String(valor/10):'1';
+    document.body.style.setProperty('--fonte-lesoes-fator',fator(perfil?.configuracoes?.fonte_lesoes_tamanho));
+    document.body.style.setProperty('--fonte-caixas-fator',fator(perfil?.configuracoes?.fonte_caixas_tamanho));
+    atualizarTodasAsLinhas(); documento?.atualizarFonte();
   }
   atualizarFonteLesoes(window.endomapaMedico);
   window.addEventListener('endomapa:perfil-carregado', evento => atualizarFonteLesoes(evento.detail));
