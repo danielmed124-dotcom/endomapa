@@ -8,7 +8,7 @@
       content="Monte mapas anatômicos manualmente no Endocarta."
     />
     <title>Área de trabalho | Endocarta</title>
-    <link rel="stylesheet" href="styles.css?v=config-editor-20261206" />
+    <link rel="stylesheet" href="styles.css?v=entrada-20261206-v2" />
     <link rel="stylesheet" href="tubas/editor.css?v=utero-20261112" />
     <link rel="stylesheet" href="painel-adesao.css?v=20261116-numeros">
     <link rel="stylesheet" href="parede-abdominal.css?v=20261101-cor-lupa">
@@ -65,6 +65,7 @@
       </div>
     </header>
 
+    <div class="entrada-carregando" role="status" aria-live="polite">Carregando sua conta…</div>
     <main class="conteudo">
       <section
         class="cartao cartao--alinhado tela"
@@ -180,7 +181,7 @@
 
           <div class="mapas-grid">
             <figure class="mapa-visual" data-vista="coronal">
-              <img
+              <img loading="lazy"
                 src="assets/mapa-base-coronal-aberto.png?v=vagina-final-20261202"
                 data-mapa-base
                 data-src-clinica="assets/mapa-base-coronal-aberto.png?v=vagina-final-20261202"
@@ -195,7 +196,7 @@
             </figure>
 
             <figure class="mapa-visual" data-vista="sagital">
-              <img
+              <img loading="lazy"
                 src="assets/mapa-base-sagital-novo-suave.png"
                 data-mapa-base
                 data-src-clinica="assets/mapa-base-sagital-novo-suave.png"
@@ -469,141 +470,141 @@
         <h2 class="secao-dados__titulo" id="titulo-biblioteca">Lesões disponíveis</h2><button class="botao botao--secundario" type="button" data-alternar-anotacoes aria-pressed="false">Com legenda</button>
         <div class="biblioteca-lesoes__lista">
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/endometriose-isolada-referencia-transparente.png" data-nome="Ligamento uterossacro" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65">
-            <img src="assets/lesoes/endometriose-isolada-referencia-transparente.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/endometriose-isolada-referencia-transparente.png" alt="" />
             <span>Ligamento uterossacro</span>
           </button>
 <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/ligamento-redondo.png" data-nome="Ligamento redondo" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65">
-            <img src="assets/lesoes/ligamento-redondo.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/ligamento-redondo.png" alt="" />
             <span>Ligamento redondo</span>
           </button>
-          <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/intestinal-sagital.png" data-nome="Intestinal sagital" data-proporcao="1.6683831101956745" data-sem-recorte="true" data-tamanho-inicial="130" data-tamanho-minimo="5"><img src="assets/lesoes/intestinal-sagital.png" alt="" style="object-fit:contain;border-radius:0"/><span>Intestinal sagital</span></button>
-<button class="modelo-lesao" type="button" data-modelo="assets/lesoes/intestinal-coronal.png" data-nome="Intestinal coronal" data-proporcao="1.6683831101956745" data-sem-recorte="true" data-tamanho-inicial="160" data-tamanho-minimo="5"><img src="assets/lesoes/intestinal-coronal.png" alt="" style="object-fit:contain;border-radius:0"/><span>Intestinal coronal</span></button>
+          <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/intestinal-sagital.png" data-nome="Intestinal sagital" data-proporcao="1.6683831101956745" data-sem-recorte="true" data-tamanho-inicial="130" data-tamanho-minimo="5"><img loading="lazy" src="assets/lesoes/intestinal-sagital.png" alt="" style="object-fit:contain;border-radius:0"/><span>Intestinal sagital</span></button>
+<button class="modelo-lesao" type="button" data-modelo="assets/lesoes/intestinal-coronal.png" data-nome="Intestinal coronal" data-proporcao="1.6683831101956745" data-sem-recorte="true" data-tamanho-inicial="160" data-tamanho-minimo="5"><img loading="lazy" src="assets/lesoes/intestinal-coronal.png" alt="" style="object-fit:contain;border-radius:0"/><span>Intestinal coronal</span></button>
           <div class="par-intestinal" role="group" aria-label="Lesões intestinais"><button class="modelo-lesao" type="button" data-modelo="assets/lesoes/intestinal.png" data-nome="Intestinal" data-proporcao="1.6683831101956745" data-sem-recorte="true" data-tamanho-inicial="160" data-tamanho-minimo="5">
-            <img src="assets/lesoes/intestinal.png" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/intestinal.png" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Intestinal</span>
           </button><button class="modelo-lesao" type="button" data-modelo="assets/lesoes/intestinal-compacta.png" data-nome="Intestinal" data-proporcao="1.6683831101956745" data-sem-recorte="true" data-tamanho-inicial="160" data-tamanho-minimo="5">
-            <img src="assets/lesoes/intestinal-compacta.png" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/intestinal-compacta.png" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Intestinal</span>
           </button></div>
 <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/adenomiose-difusa-sagital.png" data-nome="Adenomiose difusa sagital" data-corte-adenomiose="sagital" data-proporcao="1.326" data-sem-recorte="true" data-tamanho-inicial="250" data-tamanho-minimo="5">
-            <img src="assets/lesoes/adenomiose-difusa-sagital.png" alt="" /><span>Adenomiose difusa sagital</span>
+            <img loading="lazy" src="assets/lesoes/adenomiose-difusa-sagital.png" alt="" /><span>Adenomiose difusa sagital</span>
           </button>
 <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/adenomiose-difusa-coronal.png" data-nome="Adenomiose difusa coronal" data-corte-adenomiose="coronal" data-proporcao="1.004" data-sem-recorte="true" data-tamanho-inicial="215" data-tamanho-minimo="5">
-            <img src="assets/lesoes/adenomiose-difusa-coronal.png" alt="" /><span>Adenomiose difusa coronal</span>
+            <img loading="lazy" src="assets/lesoes/adenomiose-difusa-coronal.png" alt="" /><span>Adenomiose difusa coronal</span>
           </button>
 <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/adenomiose-discreta-sagital.png?v=4" data-nome="Adenomiose discreta sagital" data-corte-adenomiose="sagital" data-proporcao="1.34" data-sem-recorte="true" data-tamanho-inicial="250" data-tamanho-minimo="5">
-            <img src="assets/lesoes/adenomiose-discreta-sagital.png?v=4" alt="" /><span>Adenomiose discreta sagital</span>
+            <img loading="lazy" src="assets/lesoes/adenomiose-discreta-sagital.png?v=4" alt="" /><span>Adenomiose discreta sagital</span>
           </button>
 <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/adenomiose-discreta-coronal.png?v=4" data-nome="Adenomiose discreta coronal" data-corte-adenomiose="coronal" data-proporcao="1.0223" data-sem-recorte="true" data-tamanho-inicial="250" data-tamanho-minimo="5">
-            <img src="assets/lesoes/adenomiose-discreta-coronal.png?v=4" alt="" /><span>Adenomiose discreta coronal</span>
+            <img loading="lazy" src="assets/lesoes/adenomiose-discreta-coronal.png?v=4" alt="" /><span>Adenomiose discreta coronal</span>
           </button>
 <div class="modelos-adenomiose-parede" role="group" aria-label="Adenomiose, Retrocervical e endometrioma de parede">
           <div class="modelos-adenomiose" role="group" aria-label="Adenomiose e adenomiose discreta"><button class="modelo-lesao" type="button" data-modelo="assets/lesoes/adenomiose-1-referencia.png" data-nome="Adenomiose" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="50" data-tamanho-minimo="5">
-            <img src="assets/lesoes/adenomiose-1-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/adenomiose-1-referencia.png" alt="" />
             <span>Adenomiose</span>
           </button><button class="modelo-lesao" type="button" data-modelo="assets/lesoes/adenomiose-discreta-recorte.png?v=2" data-nome="Adenomiose discreta" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="35" data-tamanho-minimo="5">
-            <img src="assets/lesoes/adenomiose-discreta-recorte.png?v=2" alt="" />
+            <img loading="lazy" src="assets/lesoes/adenomiose-discreta-recorte.png?v=2" alt="" />
             <span>Adenomiose discreta</span>
           </button></div>
 <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/retrocervical-manual-transparente.png" data-nome="Retrocervical" data-proporcao="0.9624413145539906" data-sem-recorte="true" data-tamanho-inicial="45" data-giro-inicial="31" data-tamanho-minimo="5">
-            <img src="assets/lesoes/retrocervical-manual-transparente.png" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/retrocervical-manual-transparente.png" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Retrocervical</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/endometrioma-parede-v3.png" data-nome="Endometrioma de parede" data-proporcao="1.2" data-sem-recorte="true" data-tamanho-inicial="100" data-tamanho-minimo="5" data-x-inicial="40" data-y-inicial="70" data-vista-inicial="parede-abdominal">
-            <img src="assets/lesoes/endometrioma-parede-v3.png" alt="" style="object-fit:contain;border-radius:0" />
+            <img loading="lazy" src="assets/lesoes/endometrioma-parede-v3.png" alt="" style="object-fit:contain;border-radius:0" />
             <span>Endometrioma de parede</span>
           </button>
-<button class="modelo-lesao" type="button" data-modelo="assets/lesoes/istmocele-v9.png" data-nome="Istmocele" data-proporcao="1.6928" data-sem-recorte="true" data-tamanho-inicial="100" data-tamanho-minimo="5"><img src="assets/lesoes/istmocele-v9.png" alt="" style="object-fit:contain;border-radius:0"><span>Istmocele</span></button>
-<button class="modelo-lesao" type="button" data-modelo="assets/lesoes/acum.png" data-nome="ACUM" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="60" data-tamanho-minimo="5" data-x-inicial="59.7" data-y-inicial="35.5" data-vista-inicial="coronal"><img src="assets/lesoes/acum.png" alt="" style="object-fit:contain;border-radius:0"><span>ACUM</span></button>
+<button class="modelo-lesao" type="button" data-modelo="assets/lesoes/istmocele-v9.png" data-nome="Istmocele" data-proporcao="1.6928" data-sem-recorte="true" data-tamanho-inicial="100" data-tamanho-minimo="5"><img loading="lazy" src="assets/lesoes/istmocele-v9.png" alt="" style="object-fit:contain;border-radius:0"><span>Istmocele</span></button>
+<button class="modelo-lesao" type="button" data-modelo="assets/lesoes/acum.png" data-nome="ACUM" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="60" data-tamanho-minimo="5" data-x-inicial="59.7" data-y-inicial="35.5" data-vista-inicial="coronal"><img loading="lazy" src="assets/lesoes/acum.png" alt="" style="object-fit:contain;border-radius:0"><span>ACUM</span></button>
 </div>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/somp-direito.png?v=1" data-nome="SOMP direito" data-proporcao="0.72680412371134" data-sem-recorte="true" data-tamanho-inicial="100" data-tamanho-minimo="5" data-x-inicial="70.48802946593" data-y-inicial="49.9309392265193" data-vista-inicial="coronal">
-            <img src="assets/lesoes/somp-direito.png?v=1" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/somp-direito.png?v=1" alt="" style="object-fit: contain; border-radius: 0" />
             <span style="white-space: nowrap">SOMP<br />direito</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/somp-esquerdo.png?v=1" data-nome="SOMP esquerdo" data-proporcao="0.7447916666666666" data-sem-recorte="true" data-tamanho-inicial="95" data-tamanho-minimo="5" data-x-inicial="29.97237569" data-y-inicial="48.89502762" data-vista-inicial="coronal">
-            <img src="assets/lesoes/somp-esquerdo.png?v=1" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/somp-esquerdo.png?v=1" alt="" style="object-fit: contain; border-radius: 0" />
             <span style="white-space: nowrap">SOMP<br />esquerdo</span>
           </button>
-          <div class="par-intestinal" role="group" aria-label="Varizes pélvicas"><button class="modelo-lesao" type="button" data-modelo="assets/lesoes/varizes-esquerda-v25.png" data-nome="Varizes pélvicas esquerda" data-proporcao="0.48205128205128206" data-sem-recorte="true" data-tamanho-inicial="133.1633375832271" data-tamanho-minimo="5" data-giro-inicial="0" data-x-inicial="41.62062615101289" data-y-inicial="46.408839779005525" data-vista-inicial="coronal"><img src="assets/lesoes/varizes-esquerda-v25.png" alt="" style="object-fit:contain;border-radius:0"><span>Varizes pélvicas<br>esquerda</span></button><button class="modelo-lesao" type="button" data-modelo="assets/lesoes/varizes-direita-v25.png" data-nome="Varizes pélvicas direita" data-proporcao="0.5188916876574308" data-sem-recorte="true" data-tamanho-inicial="145.91301884119562" data-tamanho-minimo="5" data-giro-inicial="0" data-x-inicial="59.20810313075506" data-y-inicial="46.443370165745854" data-vista-inicial="coronal"><img src="assets/lesoes/varizes-direita-v25.png" alt="" style="object-fit:contain;border-radius:0"><span>Varizes pélvicas<br>direita</span></button></div>
+          <div class="par-intestinal" role="group" aria-label="Varizes pélvicas"><button class="modelo-lesao" type="button" data-modelo="assets/lesoes/varizes-esquerda-v25.png" data-nome="Varizes pélvicas esquerda" data-proporcao="0.48205128205128206" data-sem-recorte="true" data-tamanho-inicial="133.1633375832271" data-tamanho-minimo="5" data-giro-inicial="0" data-x-inicial="41.62062615101289" data-y-inicial="46.408839779005525" data-vista-inicial="coronal"><img loading="lazy" src="assets/lesoes/varizes-esquerda-v25.png" alt="" style="object-fit:contain;border-radius:0"><span>Varizes pélvicas<br>esquerda</span></button><button class="modelo-lesao" type="button" data-modelo="assets/lesoes/varizes-direita-v25.png" data-nome="Varizes pélvicas direita" data-proporcao="0.5188916876574308" data-sem-recorte="true" data-tamanho-inicial="145.91301884119562" data-tamanho-minimo="5" data-giro-inicial="0" data-x-inicial="59.20810313075506" data-y-inicial="46.443370165745854" data-vista-inicial="coronal"><img loading="lazy" src="assets/lesoes/varizes-direita-v25.png" alt="" style="object-fit:contain;border-radius:0"><span>Varizes pélvicas<br>direita</span></button></div>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/foliculo.png?v=azul-70" data-nome="Folículo" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="25" data-tamanho-minimo="5">
-            <img src="assets/lesoes/foliculo.png?v=azul-70" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/foliculo.png?v=azul-70" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Folículo</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/cisto-referencia.png" data-nome="Cisto" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65" data-tamanho-minimo="5">
-            <img src="assets/lesoes/cisto-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/cisto-referencia.png" alt="" />
             <span>Cisto</span>
           </button>
 
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/endometrioma-referencia.png" data-nome="Endometrioma" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65">
-            <img src="assets/lesoes/endometrioma-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/endometrioma-referencia.png" alt="" />
             <span>Endometrioma</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/corpo-luteo.png" data-nome="Corpo Lúteo" data-proporcao="1.5" data-sem-recorte="true" data-tamanho-inicial="65">
-            <img src="assets/lesoes/corpo-luteo.png" alt="" style="object-fit: contain; border-radius: 0;" />
+            <img loading="lazy" src="assets/lesoes/corpo-luteo.png" alt="" style="object-fit: contain; border-radius: 0;" />
             <span>Corpo Lúteo</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/cisto-hemorragico-referencia.png" data-nome="Cisto hemorrágico" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65">
-            <img src="assets/lesoes/cisto-hemorragico-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/cisto-hemorragico-referencia.png" alt="" />
             <span>Cisto hemorrágico</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/teratoma-referencia.png" data-nome="Teratoma" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65">
-            <img src="assets/lesoes/teratoma-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/teratoma-referencia.png" alt="" />
             <span>Teratoma</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/mioma-1-referencia.png" data-nome="Leiomioma 1" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65" data-tamanho-minimo="5">
-            <img src="assets/lesoes/mioma-1-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/mioma-1-referencia.png" alt="" />
             <span>Leiomioma 1</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/mioma-2-referencia.png" data-nome="Leiomioma 2" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65" data-tamanho-minimo="5">
-            <img src="assets/lesoes/mioma-2-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/mioma-2-referencia.png" alt="" />
             <span>Leiomioma 2</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/mioma-3-referencia.png" data-nome="Leiomioma 3" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65" data-tamanho-minimo="5">
-            <img src="assets/lesoes/mioma-3-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/mioma-3-referencia.png" alt="" />
             <span>Leiomioma 3</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/mioma-integrado-estudo-v1.png" data-nome="Leiomioma 4" data-proporcao="1.5" data-sem-recorte="true" data-tamanho-inicial="65" data-tamanho-minimo="5">
-            <img src="assets/lesoes/mioma-integrado-estudo-v1.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/mioma-integrado-estudo-v1.png" alt="" />
             <span>Leiomioma 4</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/mioma-pediculado-referencia.png" data-nome="Leiomioma 5" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65" data-tamanho-minimo="5">
-            <img src="assets/lesoes/mioma-pediculado-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/mioma-pediculado-referencia.png" alt="" />
             <span>Leiomioma 5</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/polipo-referencia.png" data-nome="Pólipo" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="50" data-tamanho-minimo="5">
-            <img src="assets/lesoes/polipo-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/polipo-referencia.png" alt="" />
             <span>Pólipo</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/diu-cobre-referencia.png" data-modelo-sagital="assets/lesoes/diu-cobre-sagital-v1.png" data-proporcao-sagital="0.666666666666667" data-nome="DIU de Cobre" data-proporcao="0.800285306704708" data-sem-recorte="true" data-tamanho-inicial="120">
-            <img src="assets/lesoes/diu-cobre-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/diu-cobre-referencia.png" alt="" />
             <span>DIU de Cobre</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/diu-hormonal-referencia.png" data-modelo-sagital="assets/lesoes/diu-hormonal-sagital-v1.png" data-proporcao-sagital="0.666666666666667" data-nome="DIU hormonal" data-proporcao="1.77683315621679" data-sem-recorte="true" data-tamanho-inicial="205">
-            <img src="assets/lesoes/diu-hormonal-referencia.png" alt="" />
+            <img loading="lazy" src="assets/lesoes/diu-hormonal-referencia.png" alt="" />
             <span>DIU hormonal</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-1-marrom-escuro.png?v=b54e5f4d" data-nome="Aderências 1" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="75">
-            <img src="assets/lesoes/aderencia-1-marrom-escuro.png?v=b54e5f4d" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/aderencia-1-marrom-escuro.png?v=b54e5f4d" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderências 1</span>
           </button>
 <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-tracos-1.png" data-nome="Aderência em traços 1" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="75">
-            <img src="assets/lesoes/aderencia-tracos-1.png" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/aderencia-tracos-1.png" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderência em traços 1</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-2-marrom-escuro.png?v=605beae8" data-nome="Aderência 2" data-proporcao="0.9624413145539906" data-sem-recorte="true" data-tamanho-inicial="80">
-            <img src="assets/lesoes/aderencia-2-marrom-escuro.png?v=605beae8" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/aderencia-2-marrom-escuro.png?v=605beae8" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderência 2</span>
           </button>
 <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-tracos-2.png" data-nome="Aderência em traços 2" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="80">
-            <img src="assets/lesoes/aderencia-tracos-2.png" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/aderencia-tracos-2.png" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderência em traços 2</span>
           </button>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-3-marrom-escuro.png?v=bba75ab6" data-nome="Aderência 3" data-proporcao="0.9624413145539906" data-sem-recorte="true" data-tamanho-inicial="70">
-            <img src="assets/lesoes/aderencia-3-marrom-escuro.png?v=bba75ab6" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/aderencia-3-marrom-escuro.png?v=bba75ab6" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderência 3</span>
           </button>
 <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-tracos-3.png" data-nome="Aderência em traços 3" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="70">
-            <img src="assets/lesoes/aderencia-tracos-3.png" alt="" style="object-fit: contain; border-radius: 0" />
+            <img loading="lazy" src="assets/lesoes/aderencia-tracos-3.png" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderência em traços 3</span>
           </button>
         </div>
@@ -626,7 +627,7 @@
           <figure class="mapa-visual mapa-editor" data-mapa-editor="coronal" tabindex="0" aria-label="Mapa coronal. Toque ou selecione pelo teclado para editar esta vista.">
             <div class="mapa-editor__barra"><button type="button" class="botao botao--secundario" data-inserir-ceco data-modelo="assets/orgaos/ceco-apendice-ileo-v5.png" data-nome="Ceco, apêndice e íleo terminal" data-proporcao="0.6666666667" data-sem-recorte="true" data-tamanho-inicial="195" data-tamanho-minimo="5">Inserir ceco, apêndice e íleo terminal</button></div>
             <div class="mapa-editor__desenho">
-              <img src="assets/mapa-base-coronal-aberto-visitante.png?v=vagina-final-20261202" data-mapa-base data-src-clinica="assets/mapa-base-coronal-aberto.png?v=vagina-final-20261202" data-src-visitante="assets/mapa-base-coronal-aberto-visitante.png?v=vagina-final-20261202" alt="Mapa anatômico coronal sem lesões" draggable="false" />
+              <img loading="lazy" src="assets/mapa-base-coronal-aberto-visitante.png?v=vagina-final-20261202" data-mapa-base data-src-clinica="assets/mapa-base-coronal-aberto.png?v=vagina-final-20261202" data-src-visitante="assets/mapa-base-coronal-aberto-visitante.png?v=vagina-final-20261202" alt="Mapa anatômico coronal sem lesões" draggable="false" />
               <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
               <div class="mapa-editor__camada" data-camada-editor="coronal" aria-label="Lesões adicionadas ao mapa coronal"></div>
             </div>
@@ -637,56 +638,56 @@
 <h2 class="secao-dados__titulo" id="titulo-histerectomia-parcial-preservados">Histerectomia parcial — ovários preservados</h2>
 <button class="botao botao--secundario" type="button" data-editar-vista="histerectomia-parcial-preservados" aria-pressed="false">Editar Histerectomia parcial — ovários preservados</button>
 <figure class="mapa-visual mapa-editor" data-mapa-editor="histerectomia-parcial-preservados"><div class="mapa-editor__desenho">
-<img src="assets/histerectomias/parcial-ovarios-preservados.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/parcial-ovarios-preservados.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/parcial-ovarios-preservados.png?v=vagina-lote-20261202" alt="Histerectomia parcial — ovários preservados" draggable="false" loading="eager" />
+<img src="assets/histerectomias/parcial-ovarios-preservados.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/parcial-ovarios-preservados.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/parcial-ovarios-preservados.png?v=vagina-lote-20261202" alt="Histerectomia parcial — ovários preservados" draggable="false" loading="lazy" />
 <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
 <div class="mapa-editor__camada" data-camada-editor="histerectomia-parcial-preservados" aria-label="Lesões adicionadas ao mapa Histerectomia parcial — ovários preservados"></div></div></figure></section>
 <section class="vista-manual" data-vista-manual="histerectomia-parcial-direita" aria-labelledby="titulo-histerectomia-parcial-direita" hidden>
 <h2 class="secao-dados__titulo" id="titulo-histerectomia-parcial-direita">Histerectomia parcial — ooforectomia direita</h2>
 <button class="botao botao--secundario" type="button" data-editar-vista="histerectomia-parcial-direita" aria-pressed="false">Editar Histerectomia parcial — ooforectomia direita</button>
 <figure class="mapa-visual mapa-editor" data-mapa-editor="histerectomia-parcial-direita"><div class="mapa-editor__desenho">
-<img src="assets/histerectomias/parcial-ooforectomia-direita-v1.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/parcial-ooforectomia-direita-v1.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/parcial-ooforectomia-direita-v1.png?v=vagina-lote-20261202" alt="Histerectomia parcial — ooforectomia direita" draggable="false" loading="eager" />
+<img src="assets/histerectomias/parcial-ooforectomia-direita-v1.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/parcial-ooforectomia-direita-v1.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/parcial-ooforectomia-direita-v1.png?v=vagina-lote-20261202" alt="Histerectomia parcial — ooforectomia direita" draggable="false" loading="lazy" />
 <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
 <div class="mapa-editor__camada" data-camada-editor="histerectomia-parcial-direita" aria-label="Lesões adicionadas ao mapa Histerectomia parcial — ooforectomia direita"></div></div></figure></section>
 <section class="vista-manual" data-vista-manual="histerectomia-parcial-esquerda" aria-labelledby="titulo-histerectomia-parcial-esquerda" hidden>
 <h2 class="secao-dados__titulo" id="titulo-histerectomia-parcial-esquerda">Histerectomia parcial — ooforectomia esquerda</h2>
 <button class="botao botao--secundario" type="button" data-editar-vista="histerectomia-parcial-esquerda" aria-pressed="false">Editar Histerectomia parcial — ooforectomia esquerda</button>
 <figure class="mapa-visual mapa-editor" data-mapa-editor="histerectomia-parcial-esquerda"><div class="mapa-editor__desenho">
-<img src="assets/histerectomias/parcial-ooforectomia-esquerda-v1.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/parcial-ooforectomia-esquerda-v1.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/parcial-ooforectomia-esquerda-v1.png?v=vagina-lote-20261202" alt="Histerectomia parcial — ooforectomia esquerda" draggable="false" loading="eager" />
+<img src="assets/histerectomias/parcial-ooforectomia-esquerda-v1.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/parcial-ooforectomia-esquerda-v1.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/parcial-ooforectomia-esquerda-v1.png?v=vagina-lote-20261202" alt="Histerectomia parcial — ooforectomia esquerda" draggable="false" loading="lazy" />
 <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
 <div class="mapa-editor__camada" data-camada-editor="histerectomia-parcial-esquerda" aria-label="Lesões adicionadas ao mapa Histerectomia parcial — ooforectomia esquerda"></div></div></figure></section>
 <section class="vista-manual" data-vista-manual="histerectomia-parcial-bilateral" aria-labelledby="titulo-histerectomia-parcial-bilateral" hidden>
 <h2 class="secao-dados__titulo" id="titulo-histerectomia-parcial-bilateral">Histerectomia parcial — ooforectomia bilateral</h2>
 <button class="botao botao--secundario" type="button" data-editar-vista="histerectomia-parcial-bilateral" aria-pressed="false">Editar Histerectomia parcial — ooforectomia bilateral</button>
 <figure class="mapa-visual mapa-editor" data-mapa-editor="histerectomia-parcial-bilateral"><div class="mapa-editor__desenho">
-<img src="assets/histerectomias/parcial-ooforectomia-bilateral-v1.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/parcial-ooforectomia-bilateral-v1.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/parcial-ooforectomia-bilateral-v1.png?v=vagina-lote-20261202" alt="Histerectomia parcial — ooforectomia bilateral" draggable="false" loading="eager" />
+<img src="assets/histerectomias/parcial-ooforectomia-bilateral-v1.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/parcial-ooforectomia-bilateral-v1.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/parcial-ooforectomia-bilateral-v1.png?v=vagina-lote-20261202" alt="Histerectomia parcial — ooforectomia bilateral" draggable="false" loading="lazy" />
 <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
 <div class="mapa-editor__camada" data-camada-editor="histerectomia-parcial-bilateral" aria-label="Lesões adicionadas ao mapa Histerectomia parcial — ooforectomia bilateral"></div></div></figure></section>
 <section class="vista-manual" data-vista-manual="histerectomia-total-preservados" aria-labelledby="titulo-histerectomia-total-preservados" hidden>
 <h2 class="secao-dados__titulo" id="titulo-histerectomia-total-preservados">Histerectomia total — ovários preservados</h2>
 <button class="botao botao--secundario" type="button" data-editar-vista="histerectomia-total-preservados" aria-pressed="false">Editar Histerectomia total — ovários preservados</button>
 <figure class="mapa-visual mapa-editor" data-mapa-editor="histerectomia-total-preservados"><div class="mapa-editor__desenho">
-<img src="assets/histerectomias/total-ovarios-preservados-v3.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/total-ovarios-preservados-v3.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/total-ovarios-preservados-v3.png?v=vagina-lote-20261202" alt="Histerectomia total — ovários preservados" draggable="false" loading="eager" />
+<img src="assets/histerectomias/total-ovarios-preservados-v3.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/total-ovarios-preservados-v3.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/total-ovarios-preservados-v3.png?v=vagina-lote-20261202" alt="Histerectomia total — ovários preservados" draggable="false" loading="lazy" />
 <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
 <div class="mapa-editor__camada" data-camada-editor="histerectomia-total-preservados" aria-label="Lesões adicionadas ao mapa Histerectomia total — ovários preservados"></div></div></figure></section>
 <section class="vista-manual" data-vista-manual="histerectomia-total-direita" aria-labelledby="titulo-histerectomia-total-direita" hidden>
 <h2 class="secao-dados__titulo" id="titulo-histerectomia-total-direita">Histerectomia total — ooforectomia direita</h2>
 <button class="botao botao--secundario" type="button" data-editar-vista="histerectomia-total-direita" aria-pressed="false">Editar Histerectomia total — ooforectomia direita</button>
 <figure class="mapa-visual mapa-editor" data-mapa-editor="histerectomia-total-direita"><div class="mapa-editor__desenho">
-<img src="assets/histerectomias/total-ooforectomia-direita-v3.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/total-ooforectomia-direita-v3.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/total-ooforectomia-direita-v3.png?v=vagina-lote-20261202" alt="Histerectomia total — ooforectomia direita" draggable="false" loading="eager" />
+<img src="assets/histerectomias/total-ooforectomia-direita-v3.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/total-ooforectomia-direita-v3.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/total-ooforectomia-direita-v3.png?v=vagina-lote-20261202" alt="Histerectomia total — ooforectomia direita" draggable="false" loading="lazy" />
 <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
 <div class="mapa-editor__camada" data-camada-editor="histerectomia-total-direita" aria-label="Lesões adicionadas ao mapa Histerectomia total — ooforectomia direita"></div></div></figure></section>
 <section class="vista-manual" data-vista-manual="histerectomia-total-esquerda" aria-labelledby="titulo-histerectomia-total-esquerda" hidden>
 <h2 class="secao-dados__titulo" id="titulo-histerectomia-total-esquerda">Histerectomia total — ooforectomia esquerda</h2>
 <button class="botao botao--secundario" type="button" data-editar-vista="histerectomia-total-esquerda" aria-pressed="false">Editar Histerectomia total — ooforectomia esquerda</button>
 <figure class="mapa-visual mapa-editor" data-mapa-editor="histerectomia-total-esquerda"><div class="mapa-editor__desenho">
-<img src="assets/histerectomias/total-ooforectomia-esquerda-v3.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/total-ooforectomia-esquerda-v3.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/total-ooforectomia-esquerda-v3.png?v=vagina-lote-20261202" alt="Histerectomia total — ooforectomia esquerda" draggable="false" loading="eager" />
+<img src="assets/histerectomias/total-ooforectomia-esquerda-v3.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/total-ooforectomia-esquerda-v3.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/total-ooforectomia-esquerda-v3.png?v=vagina-lote-20261202" alt="Histerectomia total — ooforectomia esquerda" draggable="false" loading="lazy" />
 <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
 <div class="mapa-editor__camada" data-camada-editor="histerectomia-total-esquerda" aria-label="Lesões adicionadas ao mapa Histerectomia total — ooforectomia esquerda"></div></div></figure></section>
 <section class="vista-manual" data-vista-manual="histerectomia-total-bilateral" aria-labelledby="titulo-histerectomia-total-bilateral" hidden>
 <h2 class="secao-dados__titulo" id="titulo-histerectomia-total-bilateral">Histerectomia total — ooforectomia bilateral</h2>
 <button class="botao botao--secundario" type="button" data-editar-vista="histerectomia-total-bilateral" aria-pressed="false">Editar Histerectomia total — ooforectomia bilateral</button>
 <figure class="mapa-visual mapa-editor" data-mapa-editor="histerectomia-total-bilateral"><div class="mapa-editor__desenho">
-<img src="assets/histerectomias/total-ooforectomia-bilateral-v3.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/total-ooforectomia-bilateral-v3.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/total-ooforectomia-bilateral-v3.png?v=vagina-lote-20261202" alt="Histerectomia total — ooforectomia bilateral" draggable="false" loading="eager" />
+<img src="assets/histerectomias/total-ooforectomia-bilateral-v3.png?v=vagina-lote-20261202" data-mapa-base data-src-clinica="assets/histerectomias/total-ooforectomia-bilateral-v3.png?v=vagina-lote-20261202" data-src-visitante="assets/histerectomias/total-ooforectomia-bilateral-v3.png?v=vagina-lote-20261202" alt="Histerectomia total — ooforectomia bilateral" draggable="false" loading="lazy" />
 <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
 <div class="mapa-editor__camada" data-camada-editor="histerectomia-total-bilateral" aria-label="Lesões adicionadas ao mapa Histerectomia total — ooforectomia bilateral"></div></div></figure></section>
 <section class="vista-manual" data-vista-manual="mulleriana-arqueado" aria-labelledby="titulo-mulleriana-arqueado" hidden>
@@ -813,7 +814,7 @@
           <h2 class="secao-dados__titulo" id="titulo-mapa-manual-sagital">Vista sagital</h2>
           <figure class="mapa-visual mapa-editor" data-mapa-editor="sagital" tabindex="0" aria-label="Mapa sagital. Toque ou selecione pelo teclado para editar esta vista.">
             <div class="mapa-editor__desenho">
-              <img src="assets/mapa-base-sagital-novo-visitante-suave.png" data-mapa-base data-src-clinica="assets/mapa-base-sagital-novo-suave.png" data-src-visitante="assets/mapa-base-sagital-novo-visitante-suave.png" alt="Mapa anatômico sagital sem lesões" draggable="false" />
+              <img loading="lazy" src="assets/mapa-base-sagital-novo-visitante-suave.png" data-mapa-base data-src-clinica="assets/mapa-base-sagital-novo-suave.png" data-src-visitante="assets/mapa-base-sagital-novo-visitante-suave.png" alt="Mapa anatômico sagital sem lesões" draggable="false" />
               <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
               <div class="mapa-editor__camada" data-camada-editor="sagital" aria-label="Lesões adicionadas ao mapa sagital"></div>
             </div>
@@ -830,7 +831,7 @@
               <p data-falha-aviso role="status"></p>
             </div>
             <div class="mapa-editor__desenho">
-              <img src="assets/mapa-base-sagital-novo-visitante-suave.png" data-mapa-base data-src-clinica="assets/mapa-base-sagital-novo-suave.png" data-src-visitante="assets/mapa-base-sagital-novo-visitante-suave.png" alt="Mapa anatômico sagital com falha peritoneal ajustável" draggable="false" />
+              <img loading="lazy" src="assets/mapa-base-sagital-novo-visitante-suave.png" data-mapa-base data-src-clinica="assets/mapa-base-sagital-novo-suave.png" data-src-visitante="assets/mapa-base-sagital-novo-visitante-suave.png" alt="Mapa anatômico sagital com falha peritoneal ajustável" draggable="false" />
               <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1087" height="1447" role="img" aria-label="Assinatura do médico" hidden></canvas>
               <div class="mapa-editor__camada" data-camada-editor="falha-peritoneal-sagital" aria-label="Lesões adicionadas ao mapa da falha peritoneal"></div>
             </div>
@@ -958,7 +959,7 @@
           </div>
           <figure class="mapa-visual mapa-editor" data-mapa-editor="parede-abdominal">
             <div class="mapa-editor__desenho">
-              <img src="assets/parede-abdominal/parede-anterior-v1.png" data-mapa-base data-src-clinica="assets/parede-abdominal/parede-anterior-v1.png" data-src-visitante="assets/parede-abdominal/parede-anterior-v1.png" alt="Parede abdominal em vista anterior" draggable="false">
+              <img loading="lazy" src="assets/parede-abdominal/parede-anterior-v1.png" data-mapa-base data-src-clinica="assets/parede-abdominal/parede-anterior-v1.png" data-src-visitante="assets/parede-abdominal/parede-anterior-v1.png" alt="Parede abdominal em vista anterior" draggable="false">
               <canvas class="mapa-editor__assinatura" data-assinatura-manual width="1086" height="1448" role="img" aria-label="Assinatura do médico" hidden></canvas>
               <div class="mapa-editor__camada" data-camada-editor="parede-abdominal" aria-label="Lesões adicionadas à parede abdominal"></div>
             </div>
@@ -1105,33 +1106,12 @@
     <script src="supabase-config.js?v=endocarta-c272b9047729"></script>
     <script src="contador-exportacoes.js?v=20261125-copiar"></script>
     <script src="painel-adesao.js?v=privacidade-20261118"></script>
-    <script src="assinatura-imagem.js?v=20261205-v5"></script><script src="configuracoes.js?v=servicos-20261206"></script>
-    <script src="app-auth.js?v=identidade-posicoes-20261206"></script>
-    <script src="identidade-editavel.js?v=posicoes-20261206"></script><script src="mullerianas-menu.js?v=20261201"></script><script src="histerectomias.js?v=histerectomias-20261110"></script><script src="prototipo.js?v=identificacao-profissional-20261206"></script>
-    <script src="orgaos-deformar.js?v=1"></script>
-    <script src="orgaos-motor.js?v=vagina-lote-20261202"></script>
-    <script src="ovarios-histerectomia.js?v=vagina-lote-20261202"></script><script src="orgaos-editor.js?v=coronal-fechado-20261205"></script>
-    <script src="utero-motor.js?v=ordem-lesoes-20261118"></script>
-    <script src="utero-editor.js?v=ordem-lesoes-20261118"></script>
-    <script src="mapa-visual.js?v=20260803-adenomiose3"></script>
-    <script src="assets/vendor/jspdf-4.2.1.umd.min.js"></script>
-    <script src="pdf-manual.js?v=paisagem-20261206"></script>
+    <script src="assinatura-imagem.js?v=20261205-v5"></script><script src="configuracoes.js?v=entrada-20261206"></script>
+    <script src="identidade-editavel.js?v=posicoes-20261206"></script><script src="mullerianas-menu.js?v=20261201"></script><script src="histerectomias.js?v=histerectomias-20261110"></script><script src="prototipo.js?v=entrada-20261206-v2"></script>
     <link rel="stylesheet" href="utero-coronal.css?v=utero-20261112" />
-    <script src="editor-documento.js?v=borracha-textos-20261206"></script>
-    <script src="tubas/modelos.js?v=utero-20261112"></script>
-    <script src="tubas/hidrosalpinge.js?v=utero-20261112"></script>
-    <script src="tubas/obstrucao.js?v=utero-20261112"></script>
-    <script src="tubas/espessamento.js?v=utero-20261112"></script>
-    <script src="tubas/movimento.js?v=utero-20261112"></script>
-    <script src="tubas/motor.js?v=vagina-lote-20261202"></script>
-    <script src="tubas/editor.js?v=coronal-fechado-20261205"></script>
-    <script src="utero-coronal-motor.js?v=coronal-fechado-20261205"></script>
-    <script src="utero-coronal-editor.js?v=coronal-fechado-20261205"></script>
-    <script src="visualizacao-utero.js?v=coronal-fechado-20261205"></script>
-    <script src="parede-abdominal.js?v=20261206-inline"></script>
-    <script src="abdome-folha.js?v=20261104"></script>
-    <script src="istmocele.js?v=20261105"></script><script src="anastomoses-motores.js?v=20261124g"></script><script src="anastomoses-editor.js?v=20261206-inline"></script><script src="falha-peritoneal-proporcional.js?v=20261125-60"></script><script src="editor-manual.js?v=config-editor-20261206-v2"></script>
-    <script src="historico-manual.js?v=identidade-posicoes-20261206"></script>
+    <script src="assets/vendor/jspdf-4.2.1.umd.min.js"></script>
     <script src="fusao-integracao.js?v=contador-20261031-1"></script>
-  <script src="ordem-lesoes.js?v=ordem-lesoes-20261118"></script><script src="personalizar-editor.js?v=3"></script></body>
+    <script src="app-auth.js?v=entrada-20261206"></script>
+    <script src="carregar-editor.js?v=20261206"></script>
+</body>
 </html>

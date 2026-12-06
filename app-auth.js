@@ -34,22 +34,18 @@
         return;
       }
 
-      const { data: perfil, error: erroPerfil } = await clienteSupabase
-        .from("medicos")
-        .select("id, user_id, clinica_id, titulo, nome, assinatura, ativo")
-        .eq("user_id", data.user.id)
-        .single();
-
+      // As duas consultas são independentes e usam o mesmo usuário autenticado.
+      const [resultadoPerfil, resultadoRecursos] = await Promise.all([
+        clienteSupabase.from("medicos").select("id, user_id, clinica_id, titulo, nome, assinatura, ativo").eq("user_id", data.user.id).single(),
+        clienteSupabase.from('recursos_conta').select('pode_ocultar_anotacoes,pode_exportar_divulgacao,indicar_lados_mapas,logo_semeare,logo_granvitta,logo_ana_paula,unidade_medidas,acrescimo_fonte_lesoes_pt,pode_ver_adesao').eq('user_id', data.user.id).maybeSingle(),
+      ]);
+      const {data:perfil,error:erroPerfil}=resultadoPerfil;
       if (erroPerfil || !perfil || perfil.ativo !== "sim") {
         await clienteSupabase.auth.signOut();
         enviarParaLogin("perfil");
         return;
       }
-
-      const { data: recursos, error: erroRecursos } = await clienteSupabase
-        .from('recursos_conta')
-        .select('pode_ocultar_anotacoes,pode_exportar_divulgacao,indicar_lados_mapas,logo_semeare,logo_granvitta,logo_ana_paula,unidade_medidas,acrescimo_fonte_lesoes_pt,pode_ver_adesao')
-        .eq('user_id', data.user.id).maybeSingle();
+      const {data:recursos,error:erroRecursos}=resultadoRecursos;
       if (erroRecursos) {
         mostrarErro('Não foi possível carregar as preferências da sua conta. Atualize a página antes de editar.');
         return;
@@ -61,18 +57,19 @@
         pode_ver_adesao: false,
       }, recursos || {});
       // Estado inicial das letras; o botão Inserir lados está disponível para todas as contas.
-      if (perfil.logo_semeare) await window.endomapaLogoSemearePronta;
-      if (perfil.logo_granvitta) await window.endomapaLogoGranvittaPronta;
-      if (perfil.logo_ana_paula) await window.endomapaLogoAnaPaulaPronta;
-      if (perfil.clinica_id && !perfil.logo_semeare && !perfil.logo_granvitta && !perfil.logo_ana_paula) await window.endocartaLogoCentrusPronta;
-      try {Object.assign(perfil,await window.endocartaConfiguracoes.carregar(perfil));}
-      catch {mostrarErro('Não foi possível carregar suas configurações. Atualize a página antes de editar os mapas.');return;}
-      // Permissão derivada exclusivamente do e-mail autenticado, nunca de um campo editável do cadastro.
       perfil.pode_ajustar_identidade = String(data.user.email || '').trim().toLowerCase() === 'draliviaantunes@gmail.com';
-      if (perfil.pode_ajustar_identidade) {
-        try { perfil.preferencias_identidade = await window.endocartaIdentidade.carregarPreferencias(perfil); }
-        catch { perfil.preferencias_identidade = null; }
-      }
+      try {
+        const [configuracao, identidade] = await Promise.all([
+          window.endocartaConfiguracoes.carregar(perfil),
+          perfil.pode_ajustar_identidade ? window.endocartaIdentidade.carregarPreferencias(perfil).catch(()=>null) : Promise.resolve(null),
+          perfil.logo_semeare ? window.endomapaLogoSemearePronta : Promise.resolve(),
+          perfil.logo_granvitta ? window.endomapaLogoGranvittaPronta : Promise.resolve(),
+          perfil.logo_ana_paula ? window.endomapaLogoAnaPaulaPronta : Promise.resolve(),
+          perfil.clinica_id && !perfil.logo_semeare && !perfil.logo_granvitta && !perfil.logo_ana_paula ? window.endocartaLogoCentrusPronta : Promise.resolve(),
+        ]);
+        Object.assign(perfil,configuracao);
+        if(perfil.pode_ajustar_identidade)perfil.preferencias_identidade=identidade;
+      } catch {mostrarErro('Não foi possível carregar suas configurações. Atualize a página antes de editar os mapas.');return;}
       window.endomapaMedico = perfil;
       window.dispatchEvent(
         new CustomEvent("endomapa:perfil-carregado", {

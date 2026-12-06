@@ -32,38 +32,16 @@ const vistasComLados = new Set([...window.endocartaHisterectomias.modelos.map(m=
   'hidrosalpinge-esquerda', 'hidrosalpinge-bilateral']);
 let perfilDosLados = null;
 let ladosPorVista = {};
-const logoSemeare = new Image();
-window.endomapaLogoSemearePronta = new Promise((resolve, reject) => {
-  logoSemeare.onload = () => { atualizarLadosDosMapas(); resolve(); };
-  logoSemeare.onerror = () => reject(new Error('Não foi possível carregar a logo da Semeare.'));
-});
-// Evita rejeição sem tratamento nas contas que não utilizam esta logo.
-window.endomapaLogoSemearePronta.catch(() => {});
-logoSemeare.src = 'assets/clinicas/semeare.jpg';
-const logoGranvitta = new Image();
-window.endomapaLogoGranvittaPronta = new Promise((resolve, reject) => {
-  logoGranvitta.onload = () => { atualizarLadosDosMapas(); resolve(); };
-  logoGranvitta.onerror = () => reject(new Error('Não foi possível carregar a logo da Granvittà.'));
-});
-window.endomapaLogoGranvittaPronta.catch(() => {});
-logoGranvitta.src = 'assets/clinicas/granvitta.jpg';
-
-const logoAnaPaula = new Image();
-window.endomapaLogoAnaPaulaPronta = new Promise((resolve, reject) => {
-  logoAnaPaula.onload = () => { atualizarLadosDosMapas(); resolve(); };
-  logoAnaPaula.onerror = () => reject(new Error('Não foi possível carregar a logo de Ana Paula.'));
-});
-window.endomapaLogoAnaPaulaPronta.catch(() => {});
-logoAnaPaula.src = 'assets/clinicas/ana-paula.png';
-
-// Reutiliza a logo original do mapa aprovado, sem redesenhar a identidade.
-const baseLogoCentrus = new Image();
-window.endocartaLogoCentrusPronta = new Promise((resolve, reject) => {
-  baseLogoCentrus.onload = () => { atualizarLadosDosMapas(); resolve(); };
-  baseLogoCentrus.onerror = () => reject(new Error('Não foi possível carregar a logo da clínica.'));
-});
-window.endocartaLogoCentrusPronta.catch(() => {});
-baseLogoCentrus.src = 'assets/mapa-base-coronal-aberto.png?v=vagina-final-20261202';
+// Carrega apenas a identidade original da clínica usada pela conta.
+function logoSobDemanda(nome,src){
+  const img=new Image();let pronta;
+  Object.defineProperty(window,nome,{configurable:false,get(){if(!pronta){pronta=new Promise((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(new Error('Não foi possível carregar a logo da clínica.'));img.src=src;});pronta.catch(()=>{});}return pronta;}});
+  return img;
+}
+const logoSemeare=logoSobDemanda('endomapaLogoSemearePronta','assets/clinicas/semeare.jpg');
+const logoGranvitta=logoSobDemanda('endomapaLogoGranvittaPronta','assets/clinicas/granvitta.jpg');
+const logoAnaPaula=logoSobDemanda('endomapaLogoAnaPaulaPronta','assets/clinicas/ana-paula.png');
+const baseLogoCentrus=logoSobDemanda('endocartaLogoCentrusPronta','assets/mapa-base-coronal-aberto.png?v=vagina-final-20261202');
 
 function logoDoPerfil(perfil) {
   const personalizada=window.endocartaConfiguracoes?.logo(perfil);
@@ -119,6 +97,7 @@ window.endomapaLados = {
 };
 
 function abrirTela(nomeDaTela) {
+  if (["editor-manual","meus-mapas","painel-dia"].includes(nomeDaTela) && window.endocartaCarregarEditor && !window.endocartaCarregarEditor.pronto()) { window.endocartaCarregarEditor.abrir(nomeDaTela); return; }
   if (!Array.from(telas).some((tela) => tela.dataset.tela === nomeDaTela)) return;
   aplicarVistas();
   telas.forEach((tela) => {
@@ -164,7 +143,8 @@ function aplicarPerfilMedico(perfil) {
   });
 
   mapasBase.forEach((mapa) => {
-    mapa.src = usarIdentidadeCentrus && !(mapa.closest('[data-mapa-editor]') && window.endocartaIdentidade?.permitido()) ? mapa.dataset.srcClinica : mapa.dataset.srcVisitante;
+    const src=usarIdentidadeCentrus && !(mapa.closest('[data-mapa-editor]') && window.endocartaIdentidade?.permitido()) ? mapa.dataset.srcClinica : mapa.dataset.srcVisitante;
+    if(src&&mapa.getAttribute('src')!==src)mapa.setAttribute('src',src);
     if (!mapa.closest('[data-mapa-editor]')) {
       let logo = mapa.parentElement.querySelector('[data-logo-personalizada]');
       if (!logo) {
@@ -363,9 +343,7 @@ window.addEventListener("endomapa:lesoes-confirmadas", () => {
   abrirTela("revisao");
 });
 
-if (window.location.hash === "#editor-manual") {
-  abrirTela("editor-manual");
-}
+// O carregador abre o editor pelo fragmento depois de conferir a conta.
 
 window.endocartaLogoCadastro = perfil => {const original=logoDoPerfil({...perfil,configuracoes:null});return {src:original?.src||null,incorporada:!original&&Boolean(perfil?.clinica_id)}};
 
