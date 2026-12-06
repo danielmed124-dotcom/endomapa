@@ -77,7 +77,7 @@ function cecoPresenteNoCoronal(mapa) {
 
 function atualizarLadosDosMapas() {
   if (!perfilDosLados) return;
-  const nome = perfilDosLados.assinatura || perfilDosLados.nome.trim().split(/\s+/)[0];
+  const nome = assinaturaLegada(perfilDosLados);
   document.querySelectorAll('[data-assinatura-manual]').forEach(canvas => {
     const mapa = canvas.closest('[data-mapa-editor]');
     const vista = mapa?.dataset.mapaEditor;
@@ -145,7 +145,7 @@ function aplicarPerfilMedico(perfil) {
   if (perfilDosLados?.id !== perfil.id || perfilDosLados?.indicar_lados_mapas !== perfil.indicar_lados_mapas) ladosPorVista = {};
   perfilDosLados = perfil;
   const nomeDoMedico = `${perfil.titulo} ${perfil.nome}`;
-  const primeiroNome = perfil.assinatura || perfil.nome.trim().split(/\s+/)[0];
+  const primeiroNome = assinaturaLegada(perfil);
   const logoPersonalizada = logoDoPerfil(perfil);
   const usarIdentidadeCentrus = Boolean(perfil.clinica_id) && !logoPersonalizada;
 
@@ -191,7 +191,7 @@ function aplicarPerfilMedico(perfil) {
     if(img){const el=img.cloneNode();el.alt='Assinatura visual';assinatura.append(el);adicionarRegistrosDOM(assinatura,registros);return;}
     if(familia!=='caligrafica'){const texto=document.createElement('span');texto.textContent=primeiroNome;assinatura.append(texto);adicionarRegistrosDOM(assinatura,registros);return;}
 
-    if (!primeiroNome) return;
+    if (!primeiroNome) {adicionarRegistrosDOM(assinatura,registros);return;}
 
     const inicial = document.createElement("span");
     inicial.className = "assinatura__inicial";
@@ -215,22 +215,28 @@ function aplicarPerfilMedico(perfil) {
 }
 
 // A mesma assinatura desenhada na tela é copiada para o PNG e para o PDF.
+function assinaturaLegada(perfil){return perfil?.configuracoes?.nome_medico!=null?'':(perfil?.assinatura||perfil?.nome?.trim().split(/\s+/)[0]||'');}
 function registrosProfissionais(perfil){
   const cfg=perfil?.configuracoes||{},fontes=window.endocartaFontes;
   const formatar=(prefixo,valor)=>{const t=String(valor||'').trim();return t?(new RegExp('^'+prefixo+'(?:\\b|[-/])','i').test(t)?t:`${prefixo} ${t}`):''};
   const fonte=fontes.css(cfg.registros_fonte),tamanho=18*fontes.tamanho(cfg.registros_tamanho)/10;
-  return ['crm','rqe'].map(tipo=>({texto:formatar(tipo.toUpperCase(),cfg[tipo]),fonte,tamanho})).filter(r=>r.texto);
+  const itens=['crm','rqe'].map(tipo=>formatar(tipo.toUpperCase(),cfg[tipo])).filter(Boolean);const linhas=[];if(cfg.nome_medico?.trim())linhas.push({texto:cfg.nome_medico.trim(),fonte:fontes.css(cfg.nome_fonte),tamanho:18*fontes.tamanho(cfg.nome_tamanho)/10});if(itens.length)linhas.push({texto:itens.join('  •  '),fonte,tamanho});return linhas;
 }
-function textoRegistros(registros){return registros.map(r=>r.texto).join('  •  ');}
 function medirRegistros(ctx,canvas,registros){
-  if(!registros.length)return {largura:0,asc:0,desc:0};ctx.save();ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font=`${registros[0].tamanho}px ${registros[0].fonte}`;const m=ctx.measureText(textoRegistros(registros));const fator=Math.min(1,canvas.width*.62/Math.max(1,m.width));const largura=(m.actualBoundingBoxLeft+m.actualBoundingBoxRight)*fator;ctx.restore();return {largura,asc:m.actualBoundingBoxAscent,desc:m.actualBoundingBoxDescent,esquerda:m.actualBoundingBoxLeft*fator};
+  ctx.save();ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  const linhas=registros.map(r=>{ctx.font=`${r.tamanho}px ${r.fonte}`;const m=ctx.measureText(r.texto),f=Math.min(1,canvas.width*.62/Math.max(1,m.width));return {...r,largura:(m.actualBoundingBoxLeft+m.actualBoundingBoxRight)*f,asc:m.actualBoundingBoxAscent,desc:m.actualBoundingBoxDescent,esquerda:m.actualBoundingBoxLeft*f};});
+  ctx.restore();return linhas;
 }
 function disporRegistros(ctx,canvas,registros,x,larguraAssinatura,base){
-  const m=medirRegistros(ctx,canvas,registros),w=Math.max(larguraAssinatura,m.largura),centro=x+w/2;
-  const y=base+4+m.asc;return {xAssinatura:centro-larguraAssinatura/2,centro,y,largura:w,final:registros.length?y+m.desc:base};
+  const linhas=medirRegistros(ctx,canvas,registros),w=Math.max(larguraAssinatura,...linhas.map(l=>l.largura)),centro=x+w/2;
+  let final=base;for(const l of linhas){l.y=final+4+l.asc;final=l.y+l.desc;}
+  return {xAssinatura:centro-larguraAssinatura/2,centro,y:linhas[0]?.y||base,largura:w,final};
 }
-function desenharRegistros(ctx,canvas,registros,centro,y){if(!registros.length)return;const m=medirRegistros(ctx,canvas,registros);ctx.save();ctx.fillStyle='rgba(161, 111, 32, 0.85)';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font=`${registros[0].tamanho}px ${registros[0].fonte}`;ctx.fillText(textoRegistros(registros),centro-m.largura/2+m.esquerda,y,canvas.width*.62);ctx.restore();}
-function adicionarRegistrosDOM(assinatura,registros){if(!registros.length)return;const pequeno=document.createElement('small');pequeno.textContent=textoRegistros(registros);pequeno.style.fontFamily=registros[0].fonte;pequeno.style.fontSize=(registros[0].tamanho/18*11)+'px';assinatura.append(pequeno);}
+function desenharRegistros(ctx,canvas,registros,centro,y){
+  const linhas=medirRegistros(ctx,canvas,registros);ctx.save();ctx.fillStyle='rgba(161, 111, 32, 0.85)';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  for(let i=0;i<linhas.length;i++){const l=linhas[i];if(i)y+=linhas[i-1].desc+4+l.asc;ctx.font=`${l.tamanho}px ${l.fonte}`;ctx.fillText(l.texto,centro-l.largura/2+l.esquerda,y,canvas.width*.62);}ctx.restore();
+}
+function adicionarRegistrosDOM(assinatura,registros){for(const r of registros){const pequeno=document.createElement('small');pequeno.textContent=r.texto;pequeno.style.display='block';pequeno.style.fontFamily=r.fonte;pequeno.style.fontSize=(r.tamanho/18*11)+'px';assinatura.append(pequeno);}}
 function desenharAssinaturaManual(canvas, nome, indicarLados = false) {
   const contexto = canvas.getContext("2d");
   contexto.clearRect(0, 0, canvas.width, canvas.height);
@@ -268,6 +274,8 @@ function desenharAssinaturaManual(canvas, nome, indicarLados = false) {
   const registros=registrosProfissionais(perfilDosLados);
   if (!nome && !imagemAssinatura && !registros.length) {window.endocartaIdentidade?.ocultar(canvas,'assinatura');return;}
   const x=canvas.width*.06,y=canvas.height*.94;
+  canvas.hidden=false;
+  if(!nome&&!imagemAssinatura){const pos=disporRegistros(contexto,canvas,registros,x,0,y-30);contexto.save();window.endocartaIdentidade?.transformar(canvas,contexto,'assinatura',{x,y:y-30,w:Math.max(30,pos.largura),h:Math.max(20,pos.final-y+32)});desenharRegistros(contexto,canvas,registros,pos.centro,pos.y);contexto.restore();return;}
   if(imagemAssinatura?.naturalWidth){
     const tamanho=window.endocartaFontes.tamanho(perfilDosLados?.configuracoes?.assinatura_tamanho,1)/10;
     const fator=Math.min(canvas.width*.38/imagemAssinatura.naturalWidth,canvas.height*.075/imagemAssinatura.naturalHeight)*tamanho;
@@ -364,5 +372,5 @@ window.endocartaLogoCadastro = perfil => {const original=logoDoPerfil({...perfil
 window.endocartaAtualizarLogoCoronal = atualizarLadosDosMapas;
 window.endocartaRedesenharIdentidade = vista => {
   if(!perfilDosLados)return;const canvas=document.querySelector(`[data-mapa-editor="${vista}"] [data-assinatura-manual]`);
-  if(canvas)desenharAssinaturaManual(canvas,perfilDosLados.assinatura||perfilDosLados.nome.trim().split(/\s+/)[0],(vistasComLados.has(vista)||vista.startsWith('mulleriana-'))&&window.endomapaLados.ativo(vista));
+  if(canvas)desenharAssinaturaManual(canvas,assinaturaLegada(perfilDosLados),(vistasComLados.has(vista)||vista.startsWith('mulleriana-'))&&window.endomapaLados.ativo(vista));
 };
