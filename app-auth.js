@@ -69,6 +69,10 @@
       catch {mostrarErro('Não foi possível carregar suas configurações. Atualize a página antes de editar os mapas.');return;}
       // Permissão derivada exclusivamente do e-mail autenticado, nunca de um campo editável do cadastro.
       perfil.pode_ajustar_identidade = String(data.user.email || '').trim().toLowerCase() === 'draliviaantunes@gmail.com';
+      if (perfil.pode_ajustar_identidade) {
+        try { perfil.preferencias_identidade = await window.endocartaIdentidade.carregarPreferencias(perfil); }
+        catch { perfil.preferencias_identidade = null; }
+      }
       window.endomapaMedico = perfil;
       window.dispatchEvent(
         new CustomEvent("endomapa:perfil-carregado", {
