@@ -674,6 +674,12 @@
   });
 
   function posicaoDeInsercao(nome, lado, indice, total) {
+    if (/^Mioma submucoso [123]$/.test(nome)) {
+      const ponto=window.endocartaMiomaSubmucoso.geometriaInicial(vistaAtiva);
+      if(!ponto)return posicaoDeInsercao(nome.replace("Mioma submucoso", "Leiomioma"), lado, indice, total);
+      const p=uteroDaVista(vistaAtiva)?.posicao(...ponto)||{x:ponto[0],y:ponto[1]};
+      return {x:p.x*100/(vistaAtiva==='sagital'?1087:1086),y:p.y*100/(vistaAtiva==='sagital'?1447:1448),nomeNoMapa:'Leiomioma'};
+    }
     if (nome === 'Ceco, apêndice e íleo terminal') return { x:78.7, y:25, tamanho:195, nomeNoMapa:'', orgao:'', eixoX:100, eixoY:100 };
 
     if(nome==='Istmocele')return {x:'56.93',y:'39.53',tamanho:'100',giro:'-49',eixoX:'84',eixoY:'154',medidaX:'50',medidaY:'5',medida4:'',medida5:''};
@@ -1044,7 +1050,7 @@
       evento.preventDefault();
       imagemCopiada = { src: selecionada.querySelector("img").getAttribute("src"), dados: { ...selecionada.dataset } };
       quantidadeDeColagens = 0;
-      mostrar(`${selecionada.dataset.nome} copiada com os ajustes atuais. Use Ctrl+V para colar.`);
+      mostrar(`${selecionada.dataset.nome.replace("Mioma submucoso", "Leiomioma")} copiada com os ajustes atuais. Use Ctrl+V para colar.`);
     } else if (comando && !evento.shiftKey && tecla === "v" && imagemCopiada) {
       evento.preventDefault();
       if(imagemCopiada.dados.nome==='Istmocele'&&!ehVistaSagital(vistaAtiva)){mostrar('Escolha a vista sagital para colar a istmocele.');return;}
@@ -1058,7 +1064,7 @@
       }
       adicionarLesao(imagemCopiada.src, dados.nome, dados.proporcao, dados.semRecorte, dados.tamanho, dados.giro, dados.tamanhoMinimo, dados);
       selecionada.focus({ preventScroll: true });
-      mostrar(`${dados.nome} colada com os ajustes copiados. Arraste para posicioná-la.`);
+      mostrar(`${dados.nome.replace("Mioma submucoso", "Leiomioma")} colada com os ajustes copiados. Arraste para posicioná-la.`);
     } else if (!comando && !evento.shiftKey && tecla === "delete" && !evento.repeat) {
       if(selecionada?.isConnected){evento.preventDefault();removerSelecionada();}
       else if(window.endocartaAnastomoses.removerSelecionada(vistaAtiva))evento.preventDefault();
@@ -1096,6 +1102,7 @@
     if (dadosCopiados) Object.assign(lesao.dataset, dadosCopiados);
     lesao.addEventListener("dblclick",e=>{if(!canetaAtiva&&!borrachaAtiva){e.stopPropagation();editarLegenda(lesao);}});
     lesao.dataset.nomeNoMapa=normalizarNomeLesao(lesao.dataset.nomeNoMapa).replace(/^Leiomioma 5$/i, 'Leiomioma');
+    if(window.endocartaMiomaSubmucoso.ehMioma(lesao) && lesao.dataset.nomeNoMapa === 'Mioma submucoso') lesao.dataset.nomeNoMapa = 'Leiomioma';
     if (dadosCopiados?.medida1 === undefined) {
       const existentes = Array.from(camada.querySelectorAll('.lesao-editavel'));
       // Novos folículos mantêm o grupo sem nome quando o usuário já apagou o texto.
@@ -1112,7 +1119,7 @@
       if (posicao) { lesao.dataset.x = String(Number(lesao.dataset.x) + posicao.x * 100 / 1086); lesao.dataset.y = String(Number(lesao.dataset.y) + posicao.y * 100 / 1448); }
       lesao.dataset.orgao = dadosCopiados?.orgao || orgaosDaVista(vistaAtiva)?.localizar(Number(lesao.dataset.x), Number(lesao.dataset.y)) || '';
     }
-    lesao.setAttribute("aria-label", `${nome}. Arraste para mover.`);
+    lesao.setAttribute("aria-label", `${window.endocartaMiomaSubmucoso.ehMioma(lesao) ? "Leiomioma" : nome}. Arraste para mover.`);
     if(['sagital','coronal'].includes(vistaAtiva)&&dadosCopiados?.uteroX===undefined) vincularUtero(lesao);
     if(!['sagital','coronal'].includes(vistaAtiva)){delete lesao.dataset.uteroX;delete lesao.dataset.uteroY;}
     lesao.style.setProperty("--proporcao-lesao", proporcao);
@@ -1189,7 +1196,7 @@
     document.querySelectorAll("[data-medida]").forEach(function (campo) {
       campo.value = converterMedida(lesao.dataset[`medida${campo.dataset.medida}`] || '', unidadeMedidas === 'mm' ? 10 : 1);
     });
-    document.querySelector("[data-nome-lesao]").textContent = lesao.dataset.nome;
+    document.querySelector("[data-nome-lesao]").textContent = window.endocartaMiomaSubmucoso.ehMioma(lesao) ? "Leiomioma" : lesao.dataset.nome;
     window.endomapaParede?.mostrarDistancias(lesao.dataset.paredePar);
     atualizarValoresControles();
     atualizarAlcasDiretas();
@@ -1324,6 +1331,7 @@
     evento.preventDefault();
     lesao.focus({ preventScroll: true });
     lesao.setPointerCapture(evento.pointerId);
+    const inicio=[evento.clientX,evento.clientY];
     const mover = function (movimento) {
       const area = camadaDoMovimento.getBoundingClientRect();
       if (!area.width || !area.height) return;
@@ -1421,7 +1429,7 @@
   }
 
   function ehLeiomioma(lesao) {
-    return /^Leiomioma\b/i.test(normalizarNomeLesao(lesao.dataset.nome));
+    return window.endocartaMiomaSubmucoso.ehMioma(lesao) || /^Leiomioma\b/i.test(normalizarNomeLesao(lesao.dataset.nome));
   }
 
   function atualizarDadosDaLegenda(lesao,alterar) {
@@ -1585,7 +1593,7 @@
     atualizarTodasAsLinhas();
     selecionada = null;
     controles.hidden = true;
-    mostrar(`${nome} excluída do mapa.`);
+    mostrar(`${nome.replace("Mioma submucoso", "Leiomioma")} excluída do mapa.`);
   }
 
   function limparMapa() {
@@ -1622,6 +1630,8 @@
 
   function mostrar(texto) { mensagem.textContent = texto; }
   function normalizarNomeLesao(nome) {
+    const submucoso=/^mioma submucoso( [123])?$/i.exec(String(nome||''));
+    if(submucoso)return 'Mioma submucoso'+(submucoso[1]||'');
     return String(nome||'').replace(/\bmiomas?\b/gi,m=>m.toLowerCase().endsWith('s')?'Leiomiomas':'Leiomioma').replace(/^Adenomiose 1$/i,'Adenomiose').replace(/Leiomioma endocavitário/gi,'Leiomioma 4').replace(/Leiomioma pediculado/gi,'Leiomioma 5');
   }
   function vincularUtero(lesao) {
@@ -1676,11 +1686,14 @@
   function limitar(valor, minimo, maximo) { return Math.min(maximo, Math.max(minimo, valor)); }
 
   function fotografarLesoes(camadaDaCaptura = camada) {
+    window.endocartaMiomaSubmucoso?.sincronizar(camadaDaCaptura.dataset.camadaEditor);
     // O desenho e suas máscaras precisam pertencer ao mesmo instante do editor.
     const fotos = Array.from(camadaDaCaptura.querySelectorAll(".lesao-editavel"), function (lesao) {
       return { dataset: { ...lesao.dataset }, src: lesao.querySelector("img").src, anotacoesOcultas, unidadeMedidas,
         estiloRotulo: fotografarEstiloRotulo(lesao, camadaDaCaptura) };
     });
+    fotos.vistaMioma=camadaDaCaptura.dataset.camadaEditor;
+    fotos.configMioma=window.endocartaMiomaSubmucoso?.configurarVista(fotos.vistaMioma);
     // Cópias também podem ser inseridas no final do DOM; a captura segue a camada visual.
     fotos.sort((a, b) => Number(b.dataset.ordemCamada === 'tras') - Number(a.dataset.ordemCamada === 'tras'));
     if (fotos.some(l => l.dataset.ordemCamada === 'tras')) fotos.frenteOrgaos = window.endocartaOrdemLesoes?.fotografar(camadaDaCaptura.dataset.camadaEditor);
@@ -1739,6 +1752,11 @@
     // somente contra imagens conhecidas; ao reabrir usa a URL atual da biblioteca.
     documento?.validar(montagem?.documento);
     const modelos = new Map(Array.from(document.querySelectorAll('[data-modelo]'), botao => [new URL(botao.dataset.modelo, document.baseURI).pathname.replace(/^\//, ''), botao.dataset]));
+    // Preserva as imagens e os ajustes das montagens anteriores.
+    for (let i=1;i<=3;i++) {
+      const src=`assets/lesoes/mioma-${i}-referencia.png`;
+      modelos.set(src,{modelo:src,nome:`Leiomioma ${i}`,proporcao:'1',semRecorte:'true',tamanhoInicial:'65',giroInicial:'0',tamanhoMinimo:'5'});
+    }
     const modeloParede = modelos.get('assets/lesoes/endometrioma-parede-v3.png');
     if (modeloParede) modelos.set('assets/lesoes/endometrioma-parede-v2.png', {...modeloParede,modelo:'assets/lesoes/endometrioma-parede-v2.png'});
     document.querySelectorAll('[data-modelo-sagital]').forEach(botao => {
@@ -1793,6 +1811,10 @@
           if(typeof v!=='string'||v.length>40)falhar();
           if(c==='profundidadeParietal'){if(v!=="Muscular própria"&&!profundidadesIntestinais.includes(v))falhar();}
           else if(v&&(!numeroIntestinal(v)||Number(v.replace(',','.'))<0||(c==='extensaoCircunferencial'&&Number(v.replace(',','.'))>100)))falhar();
+        }
+        if(l.dados.miomaParede!==undefined||l.dados.miomaSentido!==undefined){
+          if(!/^assets\/lesoes\/mioma-submucoso-[123]\.png$/.test(l.src)||!['','0','1','2'].includes(l.dados.miomaParede)||!['1','-1'].includes(l.dados.miomaSentido))falhar();
+          if(id==='sagital'&&l.dados.miomaParede==='2')falhar();
         }
         if (l.dados.figo !== undefined && (typeof l.dados.figo !== 'string' || !/^(?:[0-8]|2-5)?$/.test(l.dados.figo))) falhar();
         if(l.dados.paredePar!==undefined&&(id!=='parede-abdominal'||!/^assets\/lesoes\/endometrioma-parede-v[23]\.png$/.test(l.src)||typeof l.dados.paredePar!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(l.dados.paredePar)))falhar();
@@ -1863,6 +1885,7 @@
         if (dados.profundidadeParietal === "Muscular própria") dados.profundidadeParietal = "Muscular";
         if (typeof l.dados.textoPersonalizado === "string") dados.textoPersonalizado = l.dados.textoPersonalizado.slice(0,1000);
         if (l.dados.figo !== undefined) dados.figo = l.dados.figo;
+        if(l.dados.miomaParede!==undefined){dados.miomaParede=l.dados.miomaParede;dados.miomaSentido=l.dados.miomaSentido;}
         adicionarLesao(modelo.modelo, modelo.nome, modelo.proporcao, modelo.semRecorte, modelo.tamanhoInicial, modelo.giroInicial, modelo.tamanhoMinimo, dados);
       });
       const c = canetas.get(id); c.tracos = JSON.parse(JSON.stringify(vistas[id].tracos)); redesenharCaneta(c); c.atualizar();
@@ -2249,6 +2272,7 @@
     }
 
     if (orgaos) contexto.drawImage(orgaos, 0, 0, canvas.width, canvas.height);
+    const miomaCuffs=await window.endocartaMiomaSubmucoso.compor(canvas,lesoes,geometriaDaLesao,carregarImagem,opcoes.semLesoes);
     window.endocartaAnastomoses.compor(canvas, anastomoses);
     if (escalaCinza || transparenciaCinza > 0) {
       // Conversão por pixels funciona também em celulares sem filtro de canvas.
@@ -2289,6 +2313,7 @@
       const imagem = await carregarImagem(lesao.src);
       const geometria = geometriaDaLesao(lesao, canvas.width, canvas.height);
       desenharLesao(contexto, imagem, lesao, geometria, opcoes);
+      window.endocartaMiomaSubmucoso.desenharCuff(contexto,miomaCuffs.get(lesao.dataset.id));
       if (contextoMascara) {
         contextoMascara.clearRect(0, 0, canvas.width, canvas.height);
         desenharLesao(contextoMascara, imagem, lesao, geometria);
@@ -2449,6 +2474,8 @@
     }
     contexto.restore();
   }
+
+  window.endocartaMiomaSubmucoso.iniciar({fotografarOrgaos,geometriaDaLesao,mascaraBorracha});
 
   function carregarImagem(src) {
     return new Promise(function (resolver, rejeitar) {
