@@ -1,5 +1,5 @@
 /* Reamostragem continua: cada pixel final e escrito uma vez, sem juntar faixas do canvas. */
-window.criarDeformador = function (fonte, area) {
+window.criarDeformador = function (fonte, area, amostrarTextura) {
  const W=fonte.width,H=fonte.height;
  const origem=fonte.getContext('2d').getImageData(area.x,area.y,area.w,area.h).data;
  const saida=Object.assign(document.createElement('canvas'),{width:W,height:H});
@@ -13,7 +13,13 @@ window.criarDeformador = function (fonte, area) {
    const u=((b.y-c.y)*(x+.5-c.x)+(c.x-b.x)*(y+.5-c.y))/den;
    const v=((c.y-a.y)*(x+.5-c.x)+(a.x-c.x)*(y+.5-c.y))/den,z=1-u-v;
    if(u<-.00001||v<-.00001||z<-.00001)continue;
-   const sx=u*a.sx+v*b.sx+z*c.sx-area.x-.5,sy=u*a.sy+v*b.sy+z*c.sy-area.y-.5;
+   const fonteX=u*a.sx+v*b.sx+z*c.sx,fonteY=u*a.sy+v*b.sy+z*c.sy;
+   const d=(y*W+x)*4;
+   if(amostrarTextura){
+    amostrarTextura(origem,pixels,d,fonteX,fonteY,x+.5,y+.5);
+    continue;
+   }
+   const sx=fonteX-area.x-.5,sy=fonteY-area.y-.5;
    const ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy;
    if(ix<0||iy<0||ix>=area.w-1||iy>=area.h-1)continue;
    const p=(iy*area.w+ix)*4,indices=[p,p+4,p+area.w*4,p+area.w*4+4];
@@ -21,7 +27,6 @@ window.criarDeformador = function (fonte, area) {
    let alfa=0,vermelho=0,verde=0,azul=0;
    for(let k=0;k<4;k++){const i=indices[k],peso=pesos[k]*origem[i+3];alfa+=peso;vermelho+=origem[i]*peso;verde+=origem[i+1]*peso;azul+=origem[i+2]*peso}
    if(alfa<.5)continue;
-   const d=(y*W+x)*4;
    // Em curvas fechadas, uma borda transparente nao deve recortar o tecido
    // ja desenhado pela secao vizinha. Mantem a amostra de maior cobertura.
    if(alfa<pixels[d+3])continue;

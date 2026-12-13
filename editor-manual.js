@@ -155,6 +155,7 @@
     const mascara = lesao.dataset.apagamentos ? `url("${mascaraBorracha(lesao.dataset.apagamentos).toDataURL()}")` : '';
     img.style.maskImage = mascara; img.style.webkitMaskImage = mascara;
     img.style.maskSize = img.style.webkitMaskSize = '100% 100%';
+    if (lesao.isConnected && ehAdenomioseSagital(lesao)) atualizarAdenomioseSagital(lesao);
   }
 
   function definirBorracha(estado) {
@@ -1239,6 +1240,10 @@
       if (nome !== nomeSuperficial || evento.detail === 0) selecionar(lesao);
     });
     camada.append(lesao);
+    if (vistaAtiva === 'sagital' && ehAdenomioseSagital(lesao)) {
+      const imagem = lesao.querySelector('img');
+      imagem.addEventListener('load', () => atualizarAdenomioseSagital(lesao), { once: true });
+    }
     window.endocartaAtualizarLogoCoronal?.();
     atualizarVisual(lesao);
     if(vistaAtiva==='parede-abdominal'&&/endometrioma-parede-v[23]\.png(?:\?|$)/.test(src)&&!restaurandoMontagem){
@@ -1467,6 +1472,7 @@
       const margem = superficial ? 0 : 3;
       lesao.dataset.x = limitar(x * 100, margem, 100 - margem).toFixed(1);
       lesao.dataset.y = limitar(y * 100, margem, 100 - margem).toFixed(1);
+      if (ehAdenomioseSagital(lesao)) vincularUtero(lesao);
       atualizarVisual(lesao);
       atualizarRotuloDeMedidas(lesao);
     };
@@ -1573,6 +1579,10 @@
     alterar();
     if(antes)lesao.dataset.textoPersonalizado=window.endocartaSincronizarLegenda(personalizado,antes,linhasDoRotulo(lesao,undefined,true));
   }
+  function ehAdenomioseSagital(lesao) {
+    return /^Adenomiose (difusa|discreta) sagital$/.test(lesao.dataset.nome);
+  }
+
   function linhasDoRotulo(lesao, grupo, automatico = false) {
     // Exportações usam a escolha capturada no clique, mesmo se o botão mudar depois.
     if (lesao.linhasAnastomose) return lesao.linhasAnastomose;
@@ -1709,6 +1719,35 @@
     lesao.style.setProperty("--escala-y-editor", Number(lesao.dataset.eixoY) / 100);
     if(lesao.dataset.nome==='Istmocele')window.endocartaIstmocele.atualizar(lesao);
     if (lesao === selecionada) atualizarAlcasDiretas();
+    if (lesao.isConnected && ehAdenomioseSagital(lesao)) atualizarAdenomioseSagital(lesao);
+  }
+
+  function atualizarAdenomioseSagital(lesao) {
+    const imagem = lesao.querySelector('img');
+    const anterior = lesao.querySelector('canvas');
+    const angulo = window.endomapaUtero?.estado().angulo;
+    const dados = lesao.dataset;
+    if (!angulo || dados.uteroX === undefined || !imagem.naturalWidth) {
+      anterior?.remove();
+      imagem.style.visibility = '';
+      return;
+    }
+    const geometria = geometriaDaLesao(lesao, 1087, 1447);
+    geometria.x = Number(dados.uteroX);
+    geometria.y = Number(dados.uteroY);
+    geometria.giro -= angulo * Math.PI / 180;
+    const tela = window.endomapaUtero.desenharLesaoNoCorpo(ctx => desenharLesao(ctx, imagem, lesao, geometria));
+    if (!tela) return;
+    const escalaX = Number(dados.tamanho) * Number(dados.eixoX) / 10000;
+    const escalaY = Number(dados.tamanho) * Number(dados.eixoY) / 10000;
+    Object.assign(tela.style, {
+      position: 'absolute', left: '50%', top: '50%', width: `${100 / 0.13}%`,
+      height: 'auto', pointerEvents: 'none',
+      transform: `translate(-50%, -50%) scale(${1 / escalaX}, ${1 / escalaY}) rotate(${-Number(dados.giro)}deg) translate(${50 - Number(dados.x)}%, ${50 - Number(dados.y)}%)`,
+    });
+    imagem.style.visibility = 'hidden';
+    if (anterior) anterior.replaceWith(tela);
+    else lesao.append(tela);
   }
 
   function atualizarValoresControles() {
@@ -1796,6 +1835,9 @@
       if(l.dataset.uteroX===undefined)return;
       const p=uteroDaVista(vista).posicao(Number(l.dataset.uteroX),Number(l.dataset.uteroY));
       if(!p)return;l.dataset.x=String(limitar(p.x*100/w,0,100));l.dataset.y=String(limitar(p.y*100/h,0,100));
+      if (vista === 'sagital' && ehAdenomioseSagital(l) && Number.isFinite(variacao)) {
+        l.dataset.giro = String(Number(l.dataset.giro) + variacao);
+      }
       if(vista==='sagital'&&Number.isFinite(variacao)&&/^DIU\b/.test(l.dataset.nome||'')){
         l.dataset.giro=String(window.endomapaUtero.orientar(Number(l.dataset.uteroX),Number(l.dataset.uteroY),Number(l.dataset.giro),evento.detail.antes,evento.detail.depois));
       }
@@ -1826,6 +1868,7 @@
     // O desenho e suas máscaras precisam pertencer ao mesmo instante do editor.
     const fotos = Array.from(camadaDaCaptura.querySelectorAll(".lesao-editavel"), function (lesao) {
       return { dataset: { ...lesao.dataset }, src: lesao.querySelector("img").src, anotacoesOcultas, unidadeMedidas,
+        imagemRecortadaPeloUtero: ehAdenomioseSagital(lesao) ? lesao.querySelector('canvas') : null,
         estiloRotulo: fotografarEstiloRotulo(lesao, camadaDaCaptura) };
     });
     fotos.vistaMioma=camadaDaCaptura.dataset.camadaEditor;
@@ -2460,7 +2503,10 @@
       if (contextoMascara) {
         contextoMascara.clearRect(0, 0, canvas.width, canvas.height);
         desenharLesao(contextoMascara, imagem, lesao, geometria);
-        mascaras.push(recortarAlfa(contextoMascara, geometria, canvas.width, canvas.height));
+        const areaMascara = lesao.imagemRecortadaPeloUtero
+          ? { x: canvas.width / 2, y: canvas.height / 2, largura: canvas.width, altura: canvas.height, giro: 0 }
+          : geometria;
+        mascaras.push(recortarAlfa(contextoMascara, areaMascara, canvas.width, canvas.height));
       }
     }
     desenharFrente();
@@ -2485,6 +2531,10 @@
   }
 
   function desenharLesao(contexto, imagem, lesao, geometria, opcoes = {}) {
+    if (lesao.imagemRecortadaPeloUtero) {
+      contexto.drawImage(lesao.imagemRecortadaPeloUtero, 0, 0, contexto.canvas.width, contexto.canvas.height);
+      return;
+    }
     if(lesao.dataset.nome==='Istmocele')imagem=window.endocartaIstmocele.imagem(lesao.dataset)||imagem;
     if (lesao.dataset.apagamentos) {
       const recorte = document.createElement('canvas');

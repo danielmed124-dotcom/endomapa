@@ -8,6 +8,9 @@ window.endomapaCriarUtero=async function(canvas){
  // o corpo na mesma camada. Não redesenha a linha nem a deixa fixa no fundo.
  const caminhoCorpo='M 446 540 C 436 529 429 516 427 502 C 425 487 427 474 431 465 C 442 433 475 412 512 410 C 557 408 614 431 656 470 C 675 489 686 509 696 520 C 710 542 727 569 741 598 C 753 628 754 658 743 682 C 735 700 719 701 705 687 C 691 673 680 676 668 689 C 655 703 636 706 621 702 C 609 687 598 672 589 653 C 580 631 563 610 543 596 C 529 586 511 577 497 571 C 476 561 458 553 446 540 Z';
  const contorno=new Path2D(caminhoCorpo);
+ // A faixa inclui a linha clara que delimita a cavidade no desenho original.
+ const caminhoCavidade='M 501 492 C 511 478 547 493 580 510 C 626 534 656 565 667 612 C 674 643 676 668 684 685 L 670 704 L 639 704 C 658 687 657 653 651 624 C 641 573 607 550 565 529 C 537 514 498 510 501 492 Z';
+ const cavidade=new Path2D(caminhoCavidade);
  // Máscara independente e maior para apagar vestígios da posição antiga.
  // Inclui a união com o ovário; não transporta esses tecidos com o útero.
  const limpeza=new Path2D('M 414 447 C 410 411 436 361 478 346 C 516 335 553 355 579 393 C 620 421 668 464 700 509 C 732 555 754 604 757 653 L 585 653 C 572 617 553 598 521 587 C 484 576 450 565 428 544 C 414 520 406 479 414 447 Z');
@@ -15,7 +18,7 @@ window.endomapaCriarUtero=async function(canvas){
  // Parede anterior externa do reto, demarcada sobre esta imagem de teste.
  const reto=new Path2D('M 839 350 L 839 365 C 798 363 779 392 781 428 C 785 470 803 512 812 559 C 821 606 828 654 815 682 C 808 698 793 703 780 700 L 780 1000 L 1087 1000 L 1087 250 L 839 250 Z');
  let limitePosterior=0;
- let limiteAnterior=0,pontosBorda=[];
+ let limiteAnterior=0,pontosBorda=[],pontosCavidade=[];
  const novo=()=>Object.assign(document.createElement('canvas'),{width:W,height:H});
  const base=novo(),camada=novo(),fundo=novo(),trompa=novo(),reparoRamo=novo(),reparoTrompa=novo();
  const encaixeTrompa={x:430,y:480};
@@ -155,9 +158,8 @@ window.endomapaCriarUtero=async function(canvas){
   ac.filter='none';ac.globalCompositeOperation='destination-out';ac.fill(bexiga);
   fc.globalCompositeOperation='destination-in';fc.drawImage(apagar,0,0);fc.globalCompositeOperation='source-over';
   deformar=window.criarDeformador(camada,area);
-  const borda=document.createElementNS('http://www.w3.org/2000/svg','path');borda.setAttribute('d',caminhoCorpo);
-  const comprimento=borda.getTotalLength();
-  pontosBorda=Array.from({length:Math.ceil(comprimento)+1},(_,i)=>borda.getPointAtLength(Math.min(i,comprimento)));
+  pontosBorda=amostrarContorno(caminhoCorpo);
+  pontosCavidade=amostrarContorno(caminhoCavidade);
   // Busca o primeiro contato anterior com a silhueta da bexiga, em passos finos.
   for(let a=-.25;a>=-25;a-=.25){if(tocaBexiga(a))break;limiteAnterior=a;}
   // Substitui o teto fixo de 90° pelo primeiro contato com a parede do reto.
@@ -165,8 +167,74 @@ window.endomapaCriarUtero=async function(canvas){
 
   limiteAnterior=Math.ceil(limiteAnterior);
  }
+ function amostrarContorno(caminho){
+  const borda=document.createElementNS('http://www.w3.org/2000/svg','path');borda.setAttribute('d',caminho);
+  const comprimento=borda.getTotalLength();
+  return Array.from({length:Math.ceil(comprimento)+1},(_,i)=>borda.getPointAtLength(Math.min(i,comprimento)));
+ }
  function tocaBexiga(a){return pontosBorda.some(p=>{const q=transformar(p.x,p.y,a);return ctx.isPointInPath(bexiga,q.x,q.y)});}
  function tocaReto(a){return pontosBorda.some(p=>{const q=transformar(p.x,p.y,a);return ctx.isPointInPath(reto,q.x,q.y)});}
+ let anguloDaMalha, malhaAtual;
+ function malhaDoCorpo(){
+  if(anguloDaMalha===angulo)return malhaAtual;
+  const malha=[],passo=6,ponto=(x,y)=>({...transformar(x,y),sx:x,sy:y});
+  for(let y=area.y;y<area.y+area.h;y+=passo)for(let x=area.x;x<area.x+area.w;x+=passo){
+   const xx=Math.min(x+passo,area.x+area.w),yy=Math.min(y+passo,area.y+area.h);
+   const a=ponto(x,y),b=ponto(xx,y),c=ponto(xx,yy),d=ponto(x,yy);malha.push([a,b,c],[a,c,d]);
+  }
+  anguloDaMalha=angulo;malhaAtual=malha;
+  return malha;
+ }
+ function desenharLesaoNoCorpo(desenharImagem){
+  const fonte=novo(),contexto=fonte.getContext('2d');
+  contexto.clip(contorno);
+  desenharImagem(contexto);
+  contexto.globalCompositeOperation='destination-out';
+  contexto.fill(cavidade);
+  const malha=malhaDoCorpo().filter(([a,b,c])=>
+   (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>0);
+  const resultado=window.criarDeformador(fonte,area,amostradorDaTrama())(malha);
+  const saida=resultado.getContext('2d');
+  saida.globalCompositeOperation='destination-out';
+  const exterior=new Path2D();
+  exterior.rect(0,0,W,H);
+  exterior.addPath(contornoMovido());
+  saida.fill(exterior,'evenodd');
+  saida.fill(transformarContorno(pontosCavidade));
+  return resultado;
+ }
+ function amostradorDaTrama(){
+  const passo=12,colunas=Math.ceil(area.w/passo)+1,linhas=Math.ceil(area.h/passo)+1;
+  const apoios=Array.from({length:colunas*linhas},(_,i)=>{
+   const x=area.x+i%colunas*passo,y=area.y+Math.floor(i/colunas)*passo;
+   const p=transformar(x,y),rad=giro(-.6*(x-apoio.x)-.8*(y-apoio.y),angulo);
+   return {x,y,p,cos:Math.cos(rad),sen:Math.sin(rad)};
+  });
+  // A parede determina a posição. Cada trecho da trama só gira, na sua escala
+  // original. A mistura fica restrita às emendas para evitar traços duplicados.
+  const pesoDaEmenda=fracao=>{
+   const t=Math.max(0,Math.min(1,(fracao-.42)/.16));
+   return t*t*(3-2*t);
+  };
+  return (origem,pixels,d,sx,sy,x,y)=>{
+   const gx=(sx-area.x)/passo,gy=(sy-area.y)/passo;
+   const ix=Math.floor(gx),iy=Math.floor(gy),fx=pesoDaEmenda(gx-ix),fy=pesoDaEmenda(gy-iy);
+   let alfa=0,r=0,g=0,b=0;
+   for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+    const mistura=(i?fx:1-fx)*(j?fy:1-fy);
+    if(!mistura)continue;
+    const a=apoios[(iy+j)*colunas+ix+i];
+    const dx=x-a.p.x,dy=y-a.p.y;
+    const px=Math.floor(a.x+dx*a.cos+dy*a.sen-area.x);
+    const py=Math.floor(a.y-dx*a.sen+dy*a.cos-area.y);
+    if(px<0||px>=area.w||py<0||py>=area.h)continue;
+    const n=(py*area.w+px)*4,peso=mistura*origem[n+3];
+    alfa+=peso;r+=origem[n]*peso;g+=origem[n+1]*peso;b+=origem[n+2]*peso;
+   }
+   if(alfa<.5||alfa<pixels[d+3])return;
+   pixels[d]=r/alfa;pixels[d+1]=g/alfa;pixels[d+2]=b/alfa;pixels[d+3]=alfa;
+  };
+ }
  function desenhar(){
   ctx.clearRect(0,0,W,H);
   ctx.drawImage(reparoRamo,0,0);
@@ -183,12 +251,7 @@ window.endomapaCriarUtero=async function(canvas){
   ctx.drawImage(trompa,0,0);ctx.drawImage(continuacaoVisivel,0,0);
   if(angulo){
    // Malha bidimensional para girar sem aproximar cada linha por uma faixa reta.
-   const malha=[],passo=6,ponto=(x,y)=>({...transformar(x,y),sx:x,sy:y});
-   for(let y=area.y;y<area.y+area.h;y+=passo)for(let x=area.x;x<area.x+area.w;x+=passo){
-    const xx=Math.min(x+passo,area.x+area.w),yy=Math.min(y+passo,area.y+area.h);
-    const a=ponto(x,y),b=ponto(xx,y),c=ponto(xx,yy),d=ponto(x,yy);malha.push([a,b,c],[a,c,d]);
-   }
-   ctx.drawImage(deformar(malha),0,0);
+   ctx.drawImage(deformar(malhaDoCorpo()),0,0);
   }else ctx.drawImage(camada,0,0);
  }
  function limiteContinuacao(){
@@ -200,7 +263,9 @@ window.endomapaCriarUtero=async function(canvas){
  const carregar=src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Não foi possível carregar o útero.'));img.src=src});
  const [img,imagemFundo,imagemReparo]=await Promise.all([carregar('assets/mapa-base-sagital-novo-visitante-suave.png'),carregar('assets/utero-fundo-aprovado.png'),carregar('assets/trompa-sagital-fundo.png')]);
  base.getContext('2d').drawImage(img,0,0);preparar(imagemFundo);prepararTrompa(imagemReparo);desenhar();
- function localizar(x,y,a=angulo){const path=new Path2D();pontosBorda.forEach((p,i)=>{const q=transformar(p.x,p.y,a);if(i)path.lineTo(q.x,q.y);else path.moveTo(q.x,q.y)});path.closePath();return ctx.isPointInPath(path,x,y);}
+ function transformarContorno(pontos,a=angulo){const path=new Path2D();pontos.forEach((p,i)=>{const q=transformar(p.x,p.y,a);if(i)path.lineTo(q.x,q.y);else path.moveTo(q.x,q.y)});path.closePath();return path;}
+ function contornoMovido(a=angulo){return transformarContorno(pontosBorda,a);}
+ function localizar(x,y,a=angulo){return ctx.isPointInPath(contornoMovido(a),x,y);}
  function origem(x,y,a=angulo){
   let p={x,y};
   for(let i=0;i<30;i++){
@@ -213,7 +278,7 @@ window.endomapaCriarUtero=async function(canvas){
   }
   return Math.hypot(transformar(p.x,p.y,a).x-x,transformar(p.x,p.y,a).y-y)<.1?p:null;
  }
- return {fotografarFrente(){const c=novo(),g=c.getContext('2d');g.beginPath();pontosBorda.forEach((p,i)=>{const q=transformar(p.x,p.y);if(i)g.lineTo(q.x,q.y);else g.moveTo(q.x,q.y)});g.closePath();g.clip();g.drawImage(canvas,0,0);return c;},estado:()=>({angulo}),limites:()=>({min:limiteAnterior,max:limitePosterior}),localizar,origem,transformar,transformarTrompa,
+ return {fotografarFrente(){const c=novo(),g=c.getContext('2d');g.beginPath();pontosBorda.forEach((p,i)=>{const q=transformar(p.x,p.y);if(i)g.lineTo(q.x,q.y);else g.moveTo(q.x,q.y)});g.closePath();g.clip();g.drawImage(canvas,0,0);return c;},estado:()=>({angulo}),limites:()=>({min:limiteAnterior,max:limitePosterior}),localizar,origem,transformar,transformarTrompa,desenharLesaoNoCorpo,
   conferirContinuacao(){return{limite:limiteContinuacao(),total:comprimentoContinuacao,inicio:trajetoContinuacao.getPointAtLength(0),ponto:s=>trajetoContinuacao.getPointAtLength(s)}},
   conferirTrompa(a=angulo){prepararTrajetoTrompa(a);return{original:comprimentoTrompa,atual:comprimento(destinosTrompa),inicio:destinosTrompa[0],fim:destinosTrompa.at(-1),ancora:transformar(encaixeTrompa.x,encaixeTrompa.y,a),fimOriginal:pontosTrompa.at(-1),secoes:faixaTrompa.secoes((x,y)=>transformarTrompa(x,y,a))}},
   mover(a){if(!Number.isFinite(a))return;angulo=Math.max(limiteAnterior,Math.min(limitePosterior,a));desenhar()},
