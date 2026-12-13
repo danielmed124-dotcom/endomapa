@@ -5,6 +5,8 @@
  const ambas=['direita','esquerda'];
  const configs={coronal:{lados:ambas},'ooforectomia-direita':{lados:['esquerda']},'ooforectomia-esquerda':{lados:['direita']},'ooforectomia-bilateral':{lados:[]},'kissing-ovaries':{lados:ambas,trajetoProprio:true,caminhos:kissing,areas:{esquerda:{x:315,y:450,w:250,h:425},direita:{x:525,y:450,w:250,h:425}}},'hidrosalpinge-direita':{lados:ambas,nativas:['direita']},'hidrosalpinge-esquerda':{lados:ambas,nativas:['esquerda']},'hidrosalpinge-bilateral':{lados:ambas,nativas:ambas,modelo:'bilateral'}};
  const pose=()=>Array.from({length:4},()=>({x:0,y:0}));
+ for(const {id} of window.endocartaHisterectomias?.modelos||[])configs[id]={lados:ambas,opcionais:true};
+ const presente=(config,estado)=>!config.opcionais||estado.presente===true;
  const segmento=()=>({ativo:false,inicio:0,fim:100});
  function inicial(vista){return Object.fromEntries(ambas.map(l=>[l,{inserida:Boolean(configs[vista]?.nativas?.includes(l)),inicio:0,fim:100,tuba:segmento(),tubaAnterior:null,espessamento:{ativo:false,inicio:38,fim:60},posicao:pose()}]))}
  function validar(vista,estado){
@@ -14,6 +16,7 @@
   const faixa=e=>e&&Number.isFinite(e.inicio)&&Number.isFinite(e.fim)&&e.inicio>=0&&e.fim<=100&&e.inicio<=e.fim;
   const seg=e=>faixa(e)&&typeof e.ativo==='boolean';
   for(const l of ambas){const e=estado[l];
+   if(e?.presente!==undefined&&(!config.opcionais||typeof e.presente!=='boolean'))falhar();
    if(e?.removida!==undefined&&typeof e.removida!=='boolean')falhar();
    if(!e||typeof e.inserida!=='boolean'||!faixa(e)||!seg(e.tuba)||!seg(e.espessamento)||(e.tubaAnterior!==null&&!seg(e.tubaAnterior))||!Array.isArray(e.posicao)||e.posicao.length!==4||e.posicao.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||Math.hypot(p.x,p.y)>260.001))falhar();
    if(!config.lados.includes(l)&&JSON.stringify(e)!==JSON.stringify(inicial(vista)[l]))falhar();
@@ -22,5 +25,5 @@
  const canvas=()=>Object.assign(document.createElement('canvas'),{width:1086,height:1448});
  const imagens=new Map();
  function carregar(src){if(!imagens.has(src))imagens.set(src,new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>{imagens.delete(src);reject(Error('Não foi possível carregar as tubas. Tente novamente.'))};i.src=src}));return imagens.get(src)}
- window.endomapaTubasModelos={configs,normal,inicial,validar,canvas,carregar,segmento,pose};
+ window.endomapaTubasModelos={configs,normal,inicial,validar,canvas,carregar,segmento,pose,presente};
 })();

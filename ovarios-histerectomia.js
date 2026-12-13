@@ -28,6 +28,7 @@ window.endocartaCriarOvariosHisterectomia=async function(canvas,fontes,opcoes){
  return {
   fotografarFrente(){const c=novo(),ctx=c.getContext('2d');for(const lado of lados){const g=grupos[lado];ctx.drawImage(g.x||g.y?camadas[lado].deformar((x,y)=>({x:x+g.x*peso(y),y:y+g.y*peso(y)})):camadas[lado].fonte,0,0);}return c;},
   estado:()=>Object.fromEntries(Object.entries(grupos).map(([k,g])=>[k,{x:g.x,y:g.y}])),
+  transformarTuba(lado,p){const g=grupos[lado],t=peso(p.y);return{x:p.x+g.x*t,y:p.y+g.y*t}},
   mover(lado,x,y){if(!lados.includes(lado))return;const g=grupos[lado];g.x=Math.max(lado==='esquerdo'?-90:-530,Math.min(lado==='esquerdo'?530:90,x));g.y=Math.max(-360,Math.min(200,y));desenhar()},
   restaurar(v){for(const [lado,g] of Object.entries(grupos)){g.x=lados.includes(lado)?v?.[lado]?.x||0:0;g.y=lados.includes(lado)?v?.[lado]?.y||0:0}desenhar()},
   localizar(x,y,preferido){return [preferido,...lados.filter(l=>l!==preferido)].filter(l=>lados.includes(l)).find(l=>{const g=grupos[l];return ((x-g.cx-g.x)/80)**2+((y-g.cy-g.y)/110)**2<=1})||null},

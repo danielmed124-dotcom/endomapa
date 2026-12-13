@@ -3,14 +3,17 @@ window.criarMovimentoTubas=function(tubas,fundo,camadas,recortes,fundoMovimento,
  const W=1086,H=1448,lados=opcoes.lados||['direita','esquerda'],nos=[0,.02,.18,.40,.64,.82,.94,1];
  const suave=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
  const criar=()=>Object.assign(document.createElement('canvas'),{width:W,height:H});
- const fundoTela=criar(),fg=fundoTela.getContext('2d');fg.drawImage(fundoMovimento,0,0,W,H);
- const fundoPixels=fg.getImageData(0,0,W,H).data,orgaos=tubas.orgaos();
+ let fundoPixels,orgaos;
+ if(!opcoes.opcionais){
+  const fg=criar().getContext('2d');fg.drawImage(fundoMovimento,0,0,W,H);
+  fundoPixels=fg.getImageData(0,0,W,H).data;orgaos=tubas.orgaos();
+ }
  const caminhos=Object.fromEntries(lados.map(l=>[l,Array.from({length:201},(_,i)=>({...tubas.ponto(l,i/2),t:i/200}))]));
  // Recortes da imagegen fornecem somente a seleção. A textura continua sendo
  // a da montagem original. Corrige a ampliação feita pela ferramenta.
  const registro={esquerda:{sx:158,sy:241,sw:578,sh:968,x:183,y:468,w:232,h:386},direita:{sx:279,sy:153,sw:725,sh:1082,x:683,y:473,w:251,h:404}};
  const recortesHidro={};
- for(const lado of lados){
+ for(const lado of opcoes.opcionais?[]:lados){
   const tela=criar(),g=tela.getContext('2d'),r=registro[lado];
   g.drawImage(recortes[lado],r.sx,r.sy,r.sw,r.sh,r.x,r.y,r.w,r.h);
   // Descarta apenas ruído quase transparente exterior da geração.
@@ -77,11 +80,13 @@ window.criarMovimentoTubas=function(tubas,fundo,camadas,recortes,fundoMovimento,
   pose[indice]=anterior;
  }
  const mapas={};
+ const passo=opcoes.opcionais?8:4;
  for(const lado of lados){
   const a=regiao(lado),lista=[],vertices=new Map();
   const vertice=(x,y)=>{const chave=y*W+x;if(!vertices.has(chave))vertices.set(chave,{x,y,t:maisProximo(lado,{x,y})});return vertices.get(chave)};
-  for(let y=a.y;y<a.y+a.h;y+=4)for(let x=a.x;x<a.x+a.w;x+=4){
-   const ps=[[x,y],[x+4,y],[x+4,y+4],[x,y+4]].map(([x,y])=>vertice(x,y));
+  for(let y=a.y;y<a.y+a.h;y+=passo)for(let x=a.x;x<a.x+a.w;x+=passo){
+   const fimX=x+passo,fimY=y+passo;
+   const ps=[[x,y],[fimX,y],[fimX,fimY],[x,fimY]].map(([x,y])=>vertice(x,y));
    lista.push([ps[0],ps[1],ps[2]],[ps[0],ps[2],ps[3]]);
   }
   mapas[lado]=lista;
@@ -99,10 +104,11 @@ window.criarMovimentoTubas=function(tubas,fundo,camadas,recortes,fundoMovimento,
   }
   return peso;
  }
- const protecao=new Float32Array(W*H),protecaoFrente=new Float32Array(W*H);
+ const protecao=opcoes.opcionais?null:new Float32Array(W*H);
+ const protecaoFrente=opcoes.opcionais?null:new Float32Array(W*H);
  // A proteção da fonte impede extrair o útero junto com a tuba.
  // No destino, a tuba pode passar à frente dele sem um corte retangular.
- for(let y=420;y<1000;y++)for(let x=120;x<990;x++){
+ if(!opcoes.opcionais)for(let y=420;y<1000;y++)for(let x=120;x<990;x++){
   protecao[y*W+x]=protegido(x,y);
   protecaoFrente[y*W+x]=protegido(x,y,false);
  }
@@ -190,7 +196,8 @@ window.criarMovimentoTubas=function(tubas,fundo,camadas,recortes,fundoMovimento,
   const camadasMoveis={};
   const original=ctx.getImageData(0,0,W,H),composicao=new Uint8ClampedArray(original.data),pixelsLimpeza=separar?new Uint8ClampedArray(W*H*4):null;
   for(const lado of lados){
-   const e=estados[lado];if(!separar&&!ativo(e.posicao)&&!e.removida)continue;
+   const e=estados[lado];
+   if(!separar&&!ativo(e.posicao)&&!e.removida)continue;
    const {pixels,triangulos}=prepararRecorte(lado,e),fonte=new Uint8ClampedArray(W*H*4);
    // Extrai a tuba com seus achados, preservando ovários e inserções.
    for(const {i,alfa,tecido,origem,perto,t} of pixels){
@@ -245,5 +252,97 @@ window.criarMovimentoTubas=function(tubas,fundo,camadas,recortes,fundoMovimento,
   }
   original.data.set(composicao);ctx.putImageData(original,0,0);
  }
- return{aplicar,ponto,deformar,definir,ativo};
+ const sobreposicoes={};
+ function suavizarSombraDireita(ctx,secoes){
+  if(!secoes.some(p=>p.t<.2&&p.k>.6))return;
+  const x=670,y=473,w=84,h=75;
+  const mascara=Object.assign(document.createElement('canvas'),{width:w,height:h});
+  const g=mascara.getContext('2d');
+  g.translate(-x,-y);g.lineWidth=19;g.lineCap='round';g.filter='blur(2px)';
+  // Faixa escura da textura de origem, conferida na exportação em tamanho original.
+  g.stroke(new Path2D('M 686 487 C 695 491 703 497 711 505 C 722 515 726 525 733 535'));
+  const pesos=g.getImageData(0,0,w,h).data;
+  const quadro=ctx.getImageData(x,y,w,h),pixels=quadro.data;
+  for(let i=0;i<pixels.length;i+=4){
+   const sombra=1-suave((pixels[i]-150)/48);
+   pixels[i+3]*=1-pesos[i+3]/255*sombra;
+  }
+  ctx.putImageData(quadro,x,y);
+ }
+ function isolarTecido(lado,e,fonte){
+  const a=regiao(lado),mascara=criar(),g=mascara.getContext('2d');
+  g.fillStyle='#fff';g.filter='blur(1.6px)';
+  const eixo=caminhos[lado],hidro=camadas[lado].motor;
+  const esp=e.espessamento;
+  g.beginPath();
+  eixo.forEach((p,i)=>{
+   if(e.inserida&&hidro.perfil(p.t,e.inicio,e.fim)>.12)return;
+   const a=eixo[Math.max(0,i-1)],b=eixo[Math.min(eixo.length-1,i+1)];
+   const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;
+   const ajuste=lado==='direita'?(12-6*suave((p.t-.1)/.25))*suave(p.t/.025)*suave((1-p.t)/.15):0;
+   const margem=esp.ativo?suave((p.t*100-esp.inicio)/4)*suave((esp.fim-p.t*100)/4):0;
+   const raio=10.5+7*margem,x=p.x+dy/l*ajuste,y=p.y-dx/l*ajuste;
+   g.moveTo(x+raio,y);g.arc(x,y,raio,0,Math.PI*2);
+  });
+  const secoes=e.inserida?hidro.secoes(e.inicio,e.fim):[];
+  for(const p of secoes){
+   // As sombras das duas texturas caem em bordas diferentes do trajeto.
+   const volume=suave((p.raioFinal-14)/19);
+   const curvaFinal=suave((p.t-.68)/.23),pontaInicial=1-suave(p.t/.22);
+   const curvaExternaEsquerda=suave((p.t-.32)/.09)*(1-suave((p.t-.56)/.10));
+   const aberturaDireita=suave(p.t/.025)*(1-suave((p.t-.13)/.065));
+   const margem=4+5*volume;
+   const bordaPositiva=lado==='direita'
+    ? margem+8*(1-curvaFinal)*volume+12*pontaInicial+9*aberturaDireita
+    : margem+8*volume+9*curvaExternaEsquerda;
+   const bordaNegativa=lado==='direita'
+    ? margem+10*curvaFinal*volume
+    : margem+5*curvaFinal*volume;
+   const positiva=Math.max(8,p.raioFinal-bordaPositiva),negativa=Math.max(8,p.raioFinal-bordaNegativa);
+   const raio=(positiva+negativa)/2,deslocamento=(positiva-negativa)/2;
+   const x=p.xFinal+p.nfx*deslocamento,y=p.yFinal+p.nfy*deslocamento;
+   g.moveTo(x+raio,y);g.arc(x,y,raio,0,Math.PI*2);
+  }
+  g.fill();
+  const ctx=fonte.getContext('2d');
+  ctx.globalCompositeOperation='destination-in';ctx.drawImage(mascara,0,0);
+  if(lado==='direita'&&secoes.length)suavizarSombraDireita(ctx,secoes);
+  const alfa=ctx.getImageData(a.x,a.y,a.w,a.h).data;
+  const malha=mapas[lado].filter(([p,q,r])=>{
+   const esquerda=Math.max(a.x,Math.min(p.x,q.x,r.x)-1),topo=Math.max(a.y,Math.min(p.y,q.y,r.y)-1);
+   const direita=Math.min(a.x+a.w-1,Math.max(p.x,q.x,r.x)+1),base=Math.min(a.y+a.h-1,Math.max(p.y,q.y,r.y)+1);
+   for(let y=topo;y<=base;y++)for(let x=esquerda;x<=direita;x++)
+    if(alfa[((y-a.y)*a.w+x-a.x)*4+3])return true;
+   return false;
+  });
+  return {fonte,malha,deformador:null};
+ }
+ function sobrepor(estado,criarFonte,transformacaoOvariana,ovarios){
+  const visiveis={};
+  for(const lado of lados){
+   const e=estado[lado];if(!e.presente||e.removida)continue;
+   const chave=JSON.stringify([e.inserida,e.inicio,e.fim,e.tuba,e.espessamento]);
+   if(sobreposicoes[lado]?.chave!==chave)
+    sobreposicoes[lado]={chave,...isolarTecido(lado,e,criarFonte(lado,e))};
+   const recorte=sobreposicoes[lado],ovario=ovarios?.[lado==='direita'?'direito':'esquerdo'];
+   if(!ativo(e.posicao)&&!ovario?.x&&!ovario?.y){visiveis[lado]=recorte.fonte;continue}
+   const posicao=JSON.stringify([e.posicao,ovario?.x||0,ovario?.y||0]);
+   if(recorte.posicao!==posicao){
+    const converter=transformacaoOvariana(lado),vertices=new Map();
+    const vertice=p=>{
+     if(!vertices.has(p)){
+      const q=ativo(e.posicao)?transformar(lado,p,p.t,e.posicao):p;
+      vertices.set(p,{sx:p.x,sy:p.y,...converter(q.x,q.y)});
+     }
+     return vertices.get(p);
+    };
+    recorte.deformador ||= window.criarDeformador(recorte.fonte,regiao(lado));
+    recorte.posicionada=recorte.deformador(recorte.malha.map(triangulo=>triangulo.map(vertice)));
+    recorte.posicao=posicao;
+   }
+   visiveis[lado]=recorte.posicionada;
+  }
+  return visiveis;
+ }
+ return{aplicar,ponto,deformar,definir,ativo,sobrepor};
 };

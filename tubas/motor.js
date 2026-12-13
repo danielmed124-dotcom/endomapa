@@ -4,7 +4,7 @@ window.endomapaCriarTubas=async function(vista,fonte){
  const M=window.endomapaTubasModelos,config=M.configs[vista],W=1086,H=1448,lados=config.lados;
  const criar=M.canvas,suave=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
  const [original,normalComum,fundo,referencia,fundoMovimento,...recortes]=await Promise.all([fonte,'assets/mapa-base-coronal-aberto-visitante.png?v=vagina-final-20261202','assets/mapas-especiais/bilateral-cor-v3/ooforectomia-bilateral-neutro.png?v=vagina-lote-20261202','assets/tubas/espessamento.png','assets/tubas/fundo-sem-tubas-imagegen-v4.png','assets/tubas/hidrosalpinge-direita-recorte-imagegen.png','assets/tubas/hidrosalpinge-esquerda-recorte-imagegen.png'].map(M.carregar));
- const normal=criar(),ng=normal.getContext('2d');ng.drawImage(original,0,0);
+ const normal=criar(),ng=normal.getContext('2d');ng.drawImage(config.opcionais?normalComum:original,0,0);
  const areas=config.areas||{direita:{x:656,y:455,w:286,h:452},esquerda:{x:167,y:455,w:269,h:430}};
  // Nos modelos que já abrem dilatados, a remoção troca apenas a região tubária.
  for(const lado of config.nativas||[]){const a=areas[lado];ng.drawImage(normalComum,a.x,a.y,a.w,a.h,a.x,a.y,a.w,a.h)}
@@ -37,11 +37,13 @@ window.endomapaCriarTubas=async function(vista,fonte){
    fonteHidro=criar();const g=fonteHidro.getContext('2d');g.drawImage(normal,0,0);g.drawImage(window.criarDeformador(camada,a)(triangulos),0,0);
   }
   const a=areas[lado],motor=window.criarHidrosalpingeAfilada(fonteHidro,normal,lado,config.modelo||lado,a,opcoesHidro);
+  motores[lado]={motor};
+  if(config.opcionais)continue;
   const c=criar(),g=c.getContext('2d');g.drawImage(fonteHidro,0,0);const img=g.getImageData(a.x,a.y,a.w,a.h),limpo=ng.getImageData(a.x,a.y,a.w,a.h),patch=new ImageData(new Uint8ClampedArray(limpo.data),a.w,a.h);
   for(let y=0;y<a.h;y++)for(let x=0;x<a.w;x++){let d=Infinity,p;for(const q of motor.pontos){const dd=(x+a.x-q.x)**2+(y+a.y-q.y)**2;if(dd<d){d=dd;p=q}}
    const peso=suave((p.r+18-Math.sqrt(d))/10),i=(y*a.w+x)*4;for(let k=0;k<3;k++)patch.data[i+k]=Math.round(limpo.data[i+k]*(1-peso)+img.data[i+k]*peso);
   }
-  motores[lado]={motor};patches[lado]={patch,limpo};
+  patches[lado]={patch,limpo};
  }
  const espessador=window.criarEspessamentoTubas(referencia,tubas,config);
  const fundoLimpo=criar();fundoLimpo.getContext('2d').drawImage(config.trajetoProprio?fundo:fundoMovimento,0,0);
@@ -65,9 +67,28 @@ window.endomapaCriarTubas=async function(vista,fonte){
   espessador.desenhar(ctx,estado);base=ctx.getImageData(0,0,W,H);chave=k;
  }
  const estadoTubas=e=>Object.fromEntries(['direita','esquerda'].map(l=>[l,e[l].tuba]));
+ function fonteDaTuba(lado,e){
+  const fonte=criar(),g=fonte.getContext('2d');
+  g.drawImage(normal,0,0);
+  const {motor}=motores[lado],hidro=e.inserida?motor.desenhar(e.inicio,e.fim):null;
+  if(hidro)g.drawImage(hidro,0,0);
+  if(e.tuba.ativo){
+   tubas.proteger(hidro?[{canvas:hidro,secoes:motor.secoes(e.inicio,e.fim)}]:[]);
+   tubas.aplicar(g,{...estadoTubas(M.inicial(vista)),[lado]:e.tuba});
+  }
+  if(e.espessamento.ativo)espessador.desenhar(g,{...M.inicial(vista),[lado]:e});
+  return fonte;
+ }
  return {
   original,config,movimento,tubas,
-  renderizar(estado,separar=false){preparar(estado);if(separar)return movimento.aplicar(ctx,estado,true);movimento.aplicar(ctx,estado);return tela},
+  renderizar(estado,separar=false){
+   preparar(estado);
+   if(separar)return movimento.aplicar(ctx,estado,true);
+   movimento.aplicar(ctx,estado);return tela;
+  },
+  sobrepor(estado,transformacaoOvariana,fotografarOvarios){
+   return movimento.sobrepor(estado,fonteDaTuba,transformacaoOvariana,fotografarOvarios);
+  },
   ponto(lado,tipo,chave,estado){const e=estado[lado];if(tipo==='posicao')return movimento.ponto(lado,Number(chave),e.posicao);
    const s=tipo==='hidro'?e:tipo==='tubas'?e.tuba:e.espessamento;let p;
    if(tipo==='hidro'){const ps=motores[lado].motor.pontos,f=s[chave]/100*(ps.length-1),i=Math.floor(f),a=ps[i],b=ps[Math.min(i+1,ps.length-1)];p={x:a.x+(b.x-a.x)*(f-i),y:a.y+(b.y-a.y)*(f-i)}}else p=tubas.ponto(lado,s[chave]);
