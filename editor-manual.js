@@ -617,11 +617,84 @@
     parSomp.append(sompEsquerdo, sompDireito);
   }
 
+  const nomeSuperficial = 'Endometriose superficial';
+  const focosSuperficiais = {
+    anterior: [[65.56, 38.25, 8], [66.72, 39.94, 6], [69.03, 42.83, 10], [70.70, 46.14, 5], [71.13, 47.29, 7]],
+    posterior: [[73.74, 37.28, 8], [74.71, 39.42, 6], [75.06, 42.04, 10], [75.27, 43.19, 5], [75.41, 46.60, 7]],
+  };
+  // Centros da linha branca, medidos na base sagital de 1087 × 1447.
+  // Cada valor corresponde a uma linha da imagem, de y=520 a y=690, a cada 10 px.
+  const contornoPeritoneo = {
+    anterior: [692, 698, 705, 712, 718, 725, 731, 737, 744, 748, 753, 757, 760, 764, 766, 770, 774, 781],
+    posterior: [798, 801, 804, 809, 812, 813, 816, 819, 819, 821, 822, 823, 824, 824, 824, 823, 820, 812],
+  };
+  const contornoPeritoneoCoronal = {
+    anterior: [
+      [[492, 741], [474, 753], [457, 767], [440, 787], [428, 809], [411, 841]],
+      [[603, 730], [618, 749], [638, 763], [659, 784], [678, 812], [693, 848]],
+    ],
+    posterior: [
+      [[476, 800], [469, 813], [461, 836], [450, 858], [437, 872], [426, 883]],
+      [[648, 808], [652, 829], [663, 847], [674, 867], [678, 886], [684, 900]],
+    ],
+  };
+
+  function encostarFoco(lesao, vista, alvo) {
+    const dados = lesao.dataset;
+    const coronal = vista === 'coronal';
+    const largura = coronal ? 1086 : 1087, altura = coronal ? 1448 : 1447;
+    const lado = dados.peritonio || (Number(dados.x) < 72.5 ? 'anterior' : 'posterior');
+    dados.peritonio = lado;
+    const curvas = coronal ? contornoPeritoneoCoronal[lado].map(curva => curva.map(([x, y]) => {
+      return lado === 'anterior' ? uteroDaVista(vista)?.posicao(x, y) || { x, y } : { x, y };
+    })) : [contornoPeritoneo[lado].map((x, i) => {
+      const y = 520 + i * 10;
+      return lado === 'anterior' ? window.endomapaUtero?.posicao(x, y) || { x, y } : { x, y };
+    })];
+    let faixa = coronal ? Number(dados.peritonioFaixa) || 0 : 0;
+    let trecho = limitar(Number(dados.peritonioTrecho) || 0, 0, curvas[faixa].length - 1);
+    if (alvo) {
+      let distancia = Infinity;
+      curvas.forEach((pontos, indice) => {
+        for (let i = 0; i < pontos.length - 1; i++) {
+          const a = pontos[i], b = pontos[i + 1];
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const fracao = limitar(((alvo.x - a.x) * dx + (alvo.y - a.y) * dy) / (dx ** 2 + dy ** 2), 0, 1);
+          const d = Math.hypot(alvo.x - a.x - fracao * dx, alvo.y - a.y - fracao * dy);
+          if (d < distancia) {
+            distancia = d;
+            faixa = indice;
+            trecho = i + fracao;
+          }
+        }
+      });
+    }
+    if (coronal) dados.peritonioFaixa = String(faixa);
+    const pontos = curvas[faixa];
+    dados.peritonioTrecho = String(trecho);
+    const i = Math.min(Math.floor(trecho), pontos.length - 2);
+    const a = pontos[i], b = pontos[i + 1];
+    const x = a.x + (b.x - a.x) * (trecho - i);
+    const y = a.y + (b.y - a.y) * (trecho - i);
+    const antes = pontos[Math.max(0, i - 1)], depois = pontos[Math.min(pontos.length - 1, i + 2)];
+    const dx = depois.x - antes.x, dy = depois.y - antes.y;
+    const sinal = (lado === 'anterior' ? 1 : -1) * (faixa === 0 ? 1 : -1);
+    const distancia = Math.hypot(dx, dy);
+    const nx = sinal * dy / distancia, ny = -sinal * dx / distancia;
+    // A borda visível da base do PNG fica a 44,4% da altura a partir do centro.
+    const alturaFoco = largura * 0.13 * Number(dados.tamanho) / 100 / Number(dados.proporcao);
+    const base = alturaFoco * 0.444 + 0.8;
+    dados.x = String((x + nx * base) * 100 / largura);
+    dados.y = String((y + ny * base) * 100 / altura);
+    dados.giro = String((Math.atan2(ny, nx) * 180 / Math.PI + 270) % 360 - 180);
+  }
+
   document.querySelectorAll("[data-modelo]").forEach(function (botao) {
     const ovariano = /^(Folículo|Cisto|Endometrioma|Corpo Lúteo|Cisto hemorrágico|Teratoma)$/.test(botao.dataset.nome);
     const bilateral = ovariano || ['Ligamento uterossacro','Ligamento redondo'].includes(botao.dataset.nome);
+    const superficial = botao.dataset.nome === nomeSuperficial;
     let lado, quantidade;
-    if (bilateral) {
+    if (bilateral || superficial) {
       const grupo = document.createElement('div');
       grupo.className = 'modelo-insercao';
       grupo.setAttribute('role', 'group');
@@ -630,12 +703,14 @@
       grupo.append(botao);
       const opcoes = document.createElement('div');
       opcoes.className = 'modelo-insercao__opcoes';
-      opcoes.innerHTML = '<label>Lado <select data-lado-insercao><option value="direito">Direito</option><option value="esquerdo">Esquerdo</option></select></label>';
+      opcoes.innerHTML = superficial
+        ? '<label>Peritônio <select data-peritonio><option value="anterior">Anterior</option><option value="posterior">Posterior</option></select></label><label>Quantidade <select data-quantidade-superficial><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>'
+        : '<label>Lado <select data-lado-insercao><option value="direito">Direito</option><option value="esquerdo">Esquerdo</option></select></label>';
       if (botao.dataset.nome === 'Folículo') opcoes.innerHTML += `<label>Quantidade <select data-quantidade-foliculos>${Array.from({length:19}, (_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')}</select></label>`;
       grupo.append(opcoes);
       lado = opcoes.querySelector('select');
-      lado.setAttribute('aria-label', `Lado: ${botao.dataset.nome}`);
-      quantidade = opcoes.querySelector('[data-quantidade-foliculos]');
+      if (bilateral) lado.setAttribute('aria-label', `Lado: ${botao.dataset.nome}`);
+      quantidade = opcoes.querySelector('[data-quantidade-foliculos], [data-quantidade-superficial]');
       const inserir = document.createElement('button');
       inserir.type = 'button';
       inserir.className = 'modelo-insercao__inserir';
@@ -645,6 +720,28 @@
       grupo.append(inserir);
     }
     botao.addEventListener("click", function () {
+      if (superficial) {
+        if (!['coronal', 'sagital'].includes(vistaAtiva)) {
+          mostrar('Escolha a vista coronal ou sagital para inserir endometriose superficial.');
+          return;
+        }
+        const pontos = focosSuperficiais[lado.value];
+        const total = Number(quantidade.value);
+        for (let indice = 0; indice < total; indice++) {
+          const [x, y, tamanho] = pontos[Math.round(indice * 4 / Math.max(1, total - 1))];
+          const coronal = vistaAtiva === 'coronal';
+          const faixa = indice % 2;
+          const focosNaFaixa = Math.ceil((total - faixa) / 2);
+          const trecho = focosNaFaixa === 1 ? 2.5 : 0.7 + 3.6 * Math.floor(indice / 2) / (focosNaFaixa - 1);
+          adicionarLesao(botao.dataset.modelo, nomeSuperficial, botao.dataset.proporcao, 'true', String(tamanho), '0', '5', {
+            x, y, peritonio: lado.value,
+            ...(coronal ? { peritonioFaixa: faixa, peritonioTrecho: trecho } : {}),
+            medidaX: 80, medidaY: coronal ? 61 : 28,
+          });
+        }
+        mostrar(total === 1 ? 'Foco inserido. Toque e arraste para mover.' : `${total} focos inseridos. Toque em um foco para mover ou excluir.`);
+        return;
+      }
       if(botao.dataset.nome==='Istmocele' && !ehVistaSagital(vistaAtiva)){
         const escolha=document.querySelector('input[name="vistas-editor"][value="sagital"]');escolha.checked=true;escolha.dispatchEvent(new Event('change',{bubbles:true}));ativarVista('sagital');
       }
@@ -1108,7 +1205,9 @@
       // Novos folículos mantêm o grupo sem nome quando o usuário já apagou o texto.
       const foliculos = existentes.filter(ehFoliculo);
       if (ehFoliculo(lesao) && foliculos.length && foliculos.every(item => !(item.dataset.nomeNoMapa || '').trim())) lesao.dataset.nomeNoMapa = '';
-      const ocupados = existentes.filter(item => item.dataset.nomeNoMapa && !(ehFoliculo(lesao) && ehFoliculo(item) && item.dataset.nomeNoMapa === lesao.dataset.nomeNoMapa));
+      const ocupados = existentes.filter(item => item.dataset.nomeNoMapa && !(
+        mesmoGrupoDeFocos(lesao, item) && item.dataset.nomeNoMapa === lesao.dataset.nomeNoMapa
+      ));
       let y = Number(lesao.dataset.medidaY);
       for (let tentativa = 0; tentativa < 20 && ocupados.some(item => Math.abs(Number(item.dataset.medidaX) - Number(lesao.dataset.medidaX)) < 20 && Math.abs(Number(item.dataset.medidaY) - y) < 4); tentativa++) y = y >= 86 ? 20 : y + 4;
       lesao.dataset.medidaY = String(y);
@@ -1125,9 +1224,20 @@
     lesao.style.setProperty("--proporcao-lesao", proporcao);
     lesao.classList.toggle("lesao-editavel--sem-recorte", semRecorte === "true");
     lesao.innerHTML = `<img src="${src}" alt="" draggable="false" />`;
+    if (nome === nomeSuperficial && dadosCopiados?.medida1 === undefined) {
+      encostarFoco(lesao, vistaAtiva, lesao.dataset.peritonioTrecho === undefined
+        ? { x: Number(lesao.dataset.x) * (vistaAtiva === 'coronal' ? 1086 : 1087) / 100,
+            y: Number(lesao.dataset.y) * (vistaAtiva === 'coronal' ? 1448 : 1447) / 100 }
+        : null);
+    }
+    delete lesao.dataset.peritonio;
+    delete lesao.dataset.peritonioFaixa;
+    delete lesao.dataset.peritonioTrecho;
     atualizarRecorte(lesao);
     lesao.addEventListener("pointerdown", iniciarMovimento);
-    lesao.addEventListener("click", function () { selecionar(lesao); });
+    lesao.addEventListener("click", function (evento) {
+      if (nome !== nomeSuperficial || evento.detail === 0) selecionar(lesao);
+    });
     camada.append(lesao);
     window.endocartaAtualizarLogoCoronal?.();
     atualizarVisual(lesao);
@@ -1140,7 +1250,7 @@
     mostrar(`${nome} adicionada. Arraste a imagem para posicioná-la.`);
     if(!restaurandoMontagem)requestAnimationFrame(()=>{
       if(selecionada!==lesao||!lesao.isConnected)return;
-      definirControlesRecolhidos(matchMedia('(max-width: 700px)').matches);controles.hidden=false;
+      definirControlesRecolhidos(nome === nomeSuperficial || matchMedia('(max-width: 700px)').matches);controles.hidden=false;
       if (matchMedia('(max-width: 700px)').matches) {
         lesao.scrollIntoView({block:'center',behavior:'instant'});
         return;
@@ -1166,7 +1276,9 @@
     const vista = lesao.closest("[data-camada-editor]")?.dataset.camadaEditor;
     if (vista && vista !== vistaAtiva) ativarVista(vista, false);
     window.endocartaAnastomoses.desativar(vistaAtiva);
-    if (selecionada !== lesao) definirControlesRecolhidos(false);
+    const superficial = lesao.dataset.nome === nomeSuperficial;
+    controles.classList.toggle("controles-lesao--superficial", superficial);
+    if (selecionada !== lesao) definirControlesRecolhidos(superficial);
     camada.querySelectorAll(".lesao-editavel").forEach(function (item) {
       item.classList.toggle("lesao-editavel--selecionada", item === lesao);
     });
@@ -1175,7 +1287,7 @@
     controles.hidden = false;
     giro.value = lesao.dataset.giro;
     tamanho.min = lesao.dataset.tamanhoMinimo || "40";
-    tamanho.step = /diu-(cobre|hormonal)-sagital-/.test(lesao.querySelector('img')?.getAttribute('src') || '') ? '1' : '5';
+    tamanho.step = superficial || /diu-(cobre|hormonal)-sagital-/.test(lesao.querySelector('img')?.getAttribute('src') || '') ? '1' : '5';
     tamanho.value = lesao.dataset.tamanho;
     const painelIntestinal=document.querySelector('[data-medidas-intestinais]');
     painelIntestinal.hidden=!ehIntestinal(lesao);
@@ -1324,8 +1436,23 @@
   }
 
   function iniciarMovimento(evento) {
-    const lesao = evento.currentTarget;
+    let lesao = evento.currentTarget;
     const camadaDoMovimento = lesao.closest("[data-camada-editor]");
+    const superficial = lesao.dataset.nome === nomeSuperficial;
+    let deslocamentoX = 0;
+    let deslocamentoY = 0;
+    if (superficial) {
+      const area = camadaDoMovimento.getBoundingClientRect();
+      const distancia = item => Math.hypot(
+        area.left + Number(item.dataset.x) * area.width / 100 - evento.clientX,
+        area.top + Number(item.dataset.y) * area.height / 100 - evento.clientY,
+      );
+      for (const foco of camadaDoMovimento.querySelectorAll('.lesao-editavel--superficial')) {
+        if (distancia(foco) < distancia(lesao)) lesao = foco;
+      }
+      deslocamentoX = area.left + Number(lesao.dataset.x) * area.width / 100 - evento.clientX;
+      deslocamentoY = area.top + Number(lesao.dataset.y) * area.height / 100 - evento.clientY;
+    }
     selecionar(lesao);
     if (matchMedia('(max-width: 700px)').matches) definirControlesRecolhidos(true);
     evento.preventDefault();
@@ -1335,8 +1462,11 @@
     const mover = function (movimento) {
       const area = camadaDoMovimento.getBoundingClientRect();
       if (!area.width || !area.height) return;
-      lesao.dataset.x = limitar(((movimento.clientX - area.left) / area.width) * 100, 3, 97).toFixed(1);
-      lesao.dataset.y = limitar(((movimento.clientY - area.top) / area.height) * 100, 3, 97).toFixed(1);
+      const x = (movimento.clientX + deslocamentoX - area.left) / area.width;
+      const y = (movimento.clientY + deslocamentoY - area.top) / area.height;
+      const margem = superficial ? 0 : 3;
+      lesao.dataset.x = limitar(x * 100, margem, 100 - margem).toFixed(1);
+      lesao.dataset.y = limitar(y * 100, margem, 100 - margem).toFixed(1);
       atualizarVisual(lesao);
       atualizarRotuloDeMedidas(lesao);
     };
@@ -1424,6 +1554,11 @@
     atualizarLinhaDeMedida(lesao, Boolean(linhas.length));
   }
 
+  function mesmoGrupoDeFocos(lesao, item) {
+    return (ehFoliculo(lesao) && ehFoliculo(item)) ||
+      (lesao.dataset.nome === nomeSuperficial && item.dataset.nome === nomeSuperficial);
+  }
+
   function ehFoliculo(lesao) {
     return normalizarNomeLesao(lesao.dataset.nome).toLocaleLowerCase('pt-BR') === 'folículo';
   }
@@ -1445,7 +1580,7 @@
     if (!automatico && lesao.dataset.textoPersonalizado !== undefined) return lesao.dataset.textoPersonalizado.split("\n").filter(Boolean);
     let nome = (lesao.dataset.nomeNoMapa || "").trim();
     const itens = grupo || Array.from(lesao.closest?.('[data-camada-editor]')?.querySelectorAll('.lesao-editavel') || []);
-    const primeiro = ehFoliculo(lesao) ? itens.find(item => ehFoliculo(item) && (item.dataset.nomeNoMapa || '').trim().toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR')) : null;
+    const primeiro = itens.find(item => mesmoGrupoDeFocos(lesao, item) && (item.dataset.nomeNoMapa || '').trim().toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR'));
     if (ehLeiomioma(lesao)) {
       if (/^(?:[0-8]|2-5)$/.test(lesao.dataset.figo || '')) {
         nome = (nome || 'Leiomioma').replace(/\s*\(FIGO (?:[0-8]|2-5)\)/gi, '');
@@ -1453,7 +1588,7 @@
           ? nome.replace(/Leiomioma\b/i, `Leiomioma (FIGO ${lesao.dataset.figo})`)
           : `Leiomioma (FIGO ${lesao.dataset.figo}) ${nome}`;
       }
-    } else if (ehFoliculo(lesao) && primeiro && primeiro !== lesao) nome = '';
+    } else if (primeiro && primeiro !== lesao) nome = '';
     const unidade = lesao.unidadeMedidas || unidadeMedidas;
     if(lesao.dataset.nome==='Istmocele')return [nome,...nomesMedidasIstmocele.map((titulo,i)=>{
       const v=lesao.dataset['medida'+(i+1)];return v?titulo+': '+formatarMedida(converterMedida(v,unidade==='mm'?10:1))+' '+unidade:'';
@@ -1565,6 +1700,7 @@
   }
 
   function atualizarVisual(lesao) {
+    lesao.classList.toggle("lesao-editavel--superficial", lesao.dataset.nome === nomeSuperficial);
     lesao.style.left = `${lesao.dataset.x}%`;
     lesao.style.top = `${lesao.dataset.y}%`;
     lesao.style.setProperty("--giro-editor", `${lesao.dataset.giro}deg`);
@@ -1638,7 +1774,7 @@
     if (lesao.dataset.nome === 'Ceco, apêndice e íleo terminal') { delete lesao.dataset.uteroX; delete lesao.dataset.uteroY; return; }
 
     const vista=lesao.closest('[data-camada-editor]')?.dataset.camadaEditor || vistaAtiva;
-    const p=uteroDaVista(vista)?.vincular(Number(lesao.dataset.x),Number(lesao.dataset.y));
+    const p = lesao.dataset.nome === nomeSuperficial ? null : uteroDaVista(vista)?.vincular(Number(lesao.dataset.x), Number(lesao.dataset.y));
     if(p){lesao.dataset.uteroX=String(p.x);lesao.dataset.uteroY=String(p.y)}
     else {delete lesao.dataset.uteroX;delete lesao.dataset.uteroY;}
   }
@@ -1747,11 +1883,18 @@
     return { versao: 1, anotacoesOcultas, histerectomia: window.endocartaHisterectomias.capturar(), especialSagital: incluirSagital.checked, documento: documento?.capturar(), escalaCinza: Boolean(opcaoEscalaCinza?.checked), transparenciaCinza: obterTransparenciaCinza(), escolha: document.querySelector('input[name="vistas-editor"]:checked')?.value || 'coronal', especial: document.querySelector('[data-mapa-especial]').value==='malformacoes-mullerianas' ? window.endocartaMullerianas.vista() : document.querySelector('[data-mapa-especial]').value, hidrosalpinge: document.querySelector('[data-lado-hidrosalpinge]')?.value || 'hidrosalpinge-direita', ativa: vistaAtiva, vistas };
   }
 
+  function chaveModelo(src, nome) {
+    // Os focos superficiais reaproveitam a imagem retrocervical.
+    return nome === nomeSuperficial ? `${src}#superficial` : src;
+  }
+
   function validarMontagemEditavel(montagem) {
     // O histórico guarda o caminho sem a versão de cache. Compara no mesmo formato,
     // somente contra imagens conhecidas; ao reabrir usa a URL atual da biblioteca.
     documento?.validar(montagem?.documento);
-    const modelos = new Map(Array.from(document.querySelectorAll('[data-modelo]'), botao => [new URL(botao.dataset.modelo, document.baseURI).pathname.replace(/^\//, ''), botao.dataset]));
+    const modelos = new Map(Array.from(document.querySelectorAll('[data-modelo]'), botao => [
+      chaveModelo(new URL(botao.dataset.modelo, document.baseURI).pathname.replace(/^\//, ''), botao.dataset.nome), botao.dataset,
+    ]));
     // Preserva as imagens e os ajustes das montagens anteriores.
     for (let i=1;i<=3;i++) {
       const src=`assets/lesoes/mioma-${i}-referencia.png`;
@@ -1801,7 +1944,7 @@
       window.endomapaTubas?.validar(id,vista?.tubas);
       if (!vista || !Array.isArray(vista.lesoes) || vista.lesoes.length > 500 || !Array.isArray(vista.tracos) || vista.tracos.length > 2000) falhar();
       vista.lesoes.forEach(l => {
-        if (!modelos.has(l.src) || !l.dados) falhar();
+        if (!l.dados || !modelos.has(chaveModelo(l.src, l.dados.nome))) falhar();
         if (l.dados.apagamentos !== undefined) {
           let pontos; try { pontos = JSON.parse(l.dados.apagamentos); } catch { falhar(); }
           if (!Array.isArray(pontos) || pontos.length > 100000 || pontos.some(p => !Array.isArray(p) || p.length !== 4 || p.some(n => !Number.isFinite(n) || Math.abs(n) > 10000) || p[2] <= 0 || p[3] <= 0)) falhar();
@@ -1872,7 +2015,7 @@
     ids.forEach(id => {
       aplicarVistasManuais(id);
       vistas[id].lesoes.forEach(l => {
-        const modelo = modelos.get(l.src);
+        const modelo = modelos.get(chaveModelo(l.src, l.dados.nome));
         const dados = {};
         if (l.dados.apagamentos !== undefined) dados.apagamentos = l.dados.apagamentos;
         if(l.dados.paredePar!==undefined)dados.paredePar=l.dados.paredePar;

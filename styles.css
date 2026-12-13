@@ -2343,3 +2343,22 @@ body:has(.fusao-integrada:not([hidden])){min-width:0}
 
 .navegacao__exportar{align-content:center;gap:2px}.navegacao__exportar>span{max-width:100%;overflow-wrap:normal}.navegacao__conteudo--app .navegacao__item{overflow-wrap:normal}
 @media(max-width:480px){.navegacao__conteudo--app{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:2px;padding-inline:3px}.navegacao__conteudo--app .navegacao__item{font-size:.65rem;padding-inline:1px;border-radius:10px;line-height:1.15}.navegacao__alternar>span:last-child{font-size:.57rem;line-height:1.15;overflow-wrap:normal}.navegacao__exportar{gap:1px}}
+
+.lesao-editavel--superficial::after {
+  /* A área de toque permanece acessível mesmo quando o foco é pequeno. */
+  inset: calc(-7px / var(--tamanho-editor, 1));
+  border-width: calc(1px / var(--tamanho-editor, 1));
+  border-radius: 50%;
+}
+
+.lesao-editavel--superficial img {
+  display: block;
+}
+
+.controles-lesao--superficial.controles-lesao--recolhido .controles-lesao__conteudo {
+  display: grid;
+}
+
+.controles-lesao--superficial.controles-lesao--recolhido .controles-lesao__conteudo > :not([data-remover-lesao]) {
+  display: none;
+}
