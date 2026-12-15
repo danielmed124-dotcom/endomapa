@@ -19,13 +19,12 @@ const opcoes = {
   },
 };
 
-function reduzirPertoDaCavidade(cavidade, x, y) {
-  if (!cavidade) return 1;
+function reduzirPertoDaCavidade(cavidade, x, y, c, s) {
   const dx = x - cavidade.x;
   const dy = y - cavidade.y;
-  const c = Math.cos(cavidade.inclinacao);
-  const s = Math.sin(cavidade.inclinacao);
-  const distancia = Math.hypot((dx * c + dy * s) / cavidade.horizontal, (dy * c - dx * s) / cavidade.vertical);
+  const eixoX = (dx * c + dy * s) / cavidade.horizontal;
+  const eixoY = (dy * c - dx * s) / cavidade.vertical;
+  const distancia = Math.sqrt(eixoX * eixoX + eixoY * eixoY);
   const transicao = Math.max(0, Math.min(1, (distancia - cavidade.inicio) / cavidade.largura));
   return cavidade.minimo + (1 - cavidade.minimo) * transicao ** 2 * (3 - 2 * transicao);
 }
@@ -35,37 +34,61 @@ function prepararRegiao(regiao, largura, altura, escalaX, escalaY) {
   const centroY = regiao.y * escalaY;
   const c = Math.cos(regiao.inclinacao || 0);
   const s = Math.sin(regiao.inclinacao || 0);
-  const pesos = new Float32Array(largura * altura);
+  // A projeção da elipse rotacionada delimita os pixels que podem mudar.
+  const alcanceX = Math.hypot(regiao.horizontal * c, regiao.vertical * s) * escalaX;
+  const alcanceY = Math.hypot(regiao.horizontal * s, regiao.vertical * c) * escalaY;
+  const inicioX = Math.max(0, Math.floor(centroX - alcanceX));
+  const fimX = Math.min(largura, Math.ceil(centroX + alcanceX) + 1);
+  const inicioY = Math.max(0, Math.floor(centroY - alcanceY));
+  const fimY = Math.min(altura, Math.ceil(centroY + alcanceY) + 1);
+  const pesos = [];
   const ativos = [];
-  for (let y = 0; y < altura; y += 1) {
-    for (let x = 0; x < largura; x += 1) {
+  const cavidade = regiao.cavidade;
+  const cCavidade = cavidade ? Math.cos(cavidade.inclinacao) : 1;
+  const sCavidade = cavidade ? Math.sin(cavidade.inclinacao) : 0;
+  for (let y = inicioY; y < fimY; y += 1) {
+    for (let x = inicioX; x < fimX; x += 1) {
       const dx = (x - centroX) / escalaX;
       const dy = (y - centroY) / escalaY;
-      const distancia = Math.hypot((dx * c + dy * s) / regiao.horizontal, (dy * c - dx * s) / regiao.vertical);
-      if (distancia >= 1) continue;
+      const eixoX = (dx * c + dy * s) / regiao.horizontal;
+      const eixoY = (dy * c - dx * s) / regiao.vertical;
+      const distanciaQuadrada = eixoX * eixoX + eixoY * eixoY;
+      if (distanciaQuadrada >= 1) continue;
+      const distancia = Math.sqrt(distanciaQuadrada);
       const transicao = Math.max(0, (distancia - .58) / .42);
       const indice = y * largura + x;
-      pesos[indice] = (1 - transicao ** 2 * (3 - 2 * transicao)) *
-        reduzirPertoDaCavidade(regiao.cavidade, x / escalaX, y / escalaY);
+      pesos.push((1 - transicao ** 2 * (3 - 2 * transicao)) *
+        (cavidade ? reduzirPertoDaCavidade(cavidade, x / escalaX, y / escalaY, cCavidade, sCavidade) : 1));
       ativos.push(indice);
     }
   }
-  return { controle: regiao.controle, centroX, centroY, pesos, ativos };
+  return { controle: regiao.controle, centroX, centroY, pesos: Float32Array.from(pesos), ativos: Uint32Array.from(ativos) };
 }
 
 function prepararDesenho(tela, vista, imagem, valores) {
-  const lapis = tela.getContext('2d');
+  const lapis = tela.getContext('2d', { willReadFrequently: true });
   const { width: largura, height: altura } = tela;
   lapis.drawImage(imagem, 0, 0, largura, altura);
   const original = lapis.getImageData(0, 0, largura, altura);
   const resultado = lapis.createImageData(largura, altura);
   const regioes = vista.regioes.map(regiao =>
     prepararRegiao(regiao, largura, altura, largura / vista.largura, altura / vista.altura));
-  const desenho = [...new Set(regioes.flatMap(regiao => regiao.ativos))];
+  const marcados = new Uint8Array(largura * altura);
+  const desenho = [];
+  for (const regiao of regioes) {
+    for (const indice of regiao.ativos) {
+      if (marcados[indice]) continue;
+      marcados[indice] = 1;
+      desenho.push(indice);
+    }
+  }
   const deslocamentoX = new Float32Array(largura * altura);
   const deslocamentoY = new Float32Array(largura * altura);
+  let ultimosTamanhos;
 
   return function desenhar() {
+    const tamanhos = regioes.map(regiao => valores[regiao.controle]).join(',');
+    if (tamanhos === ultimosTamanhos) return;
     resultado.data.set(original.data);
     deslocamentoX.fill(0);
     deslocamentoY.fill(0);
@@ -73,10 +96,11 @@ function prepararDesenho(tela, vista, imagem, valores) {
       const escala = Number(valores[controle]) / 100;
       const reducao = 1 - 1 / escala;
       if (reducao <= 0) continue;
-      for (const indice of ativos) {
+      for (let i = 0; i < ativos.length; i++) {
+        const indice = ativos[i];
         const x = indice % largura;
         const y = Math.floor(indice / largura);
-        const peso = reducao * pesos[indice];
+        const peso = reducao * pesos[i];
         deslocamentoX[indice] += (centroX - x) * peso;
         deslocamentoY[indice] += (centroY - y) * peso;
       }
@@ -97,6 +121,7 @@ function prepararDesenho(tela, vista, imagem, valores) {
       }
     }
     lapis.putImageData(resultado, 0, 0);
+    ultimosTamanhos = tamanhos;
   };
 }
 
@@ -107,7 +132,7 @@ const valores = { ...padrao };
 const entradas = [];
 const paineis = [];
 const rotulos = { utero: 'Útero', direito: 'Ovário direito', esquerdo: 'Ovário esquerdo' };
-const rotuloPainel = 'Tamanho útero e ovários';
+const rotuloPorVista = { coronal: 'Tamanho do útero e ovários', sagital: 'Tamanho do útero' };
 let quadro = null;
 
 function preservarJuncoesCoronais(camada, posicoes, contornoUtero) {
@@ -143,6 +168,7 @@ function desenhar() {
   if (quadro !== null) cancelAnimationFrame(quadro);
   quadro = null;
   for (const entrada of entradas) {
+    if (entrada.secao.hidden) continue;
     const ativa = alterada(entrada.vista) && entrada.desenhar();
     entrada.tela.hidden = !ativa;
   }
@@ -259,6 +285,7 @@ function prepararSagital(tela, configuracao, base) {
 function instalar(vista, configuracao) {
   const mapa = document.querySelector('[data-mapa-editor="' + vista + '"]');
   const base = mapa.querySelector('[data-mapa-base]');
+  const secao = mapa.closest('[data-vista-manual]');
   base.loading = 'eager';
   const tela = Object.assign(document.createElement('canvas'), {
     width: configuracao.largura,
@@ -279,15 +306,14 @@ function instalar(vista, configuracao) {
   };
   base.addEventListener('load', prepararNeutra);
   prepararNeutra();
-  entradas.push({ vista, tela, base, neutras, desenhar: desenharVista });
+  entradas.push({ vista, tela, base, secao, neutras, desenhar: desenharVista });
 
   const desenho = mapa.querySelector('.mapa-editor__desenho');
-  const secao = mapa.closest('[data-vista-manual]');
   const abrir = document.createElement('button');
   abrir.type = 'button';
   abrir.className = 'botao tamanho-orgaos-abrir';
   abrir.dataset.abrirTamanho = vista;
-  abrir.textContent = rotuloPainel;
+  abrir.textContent = rotuloPorVista[vista];
   abrir.setAttribute('aria-expanded', 'false');
   const painel = document.createElement('section');
   painel.className = 'tamanho-orgaos-local';
@@ -296,7 +322,7 @@ function instalar(vista, configuracao) {
   painel.hidden = true;
   abrir.setAttribute('aria-controls', painel.id);
   const titulo = document.createElement('strong');
-  titulo.textContent = rotuloPainel + (vista === 'coronal' ? ' · Coronal' : ' · Sagital');
+  titulo.textContent = rotuloPorVista[vista];
   const fechar = document.createElement('button');
   fechar.type = 'button';
   fechar.className = 'botao botao--secundario';
@@ -399,6 +425,7 @@ window.addEventListener('endomapa:perfil-carregado', evento => {
 });
 window.addEventListener('endomapa:vistas-alteradas', () => {
   for (const { secao, mostrar } of paineis) if (secao?.hidden) mostrar(false);
+  atualizarControles();
 });
 
 })();
