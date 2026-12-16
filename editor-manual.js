@@ -2379,8 +2379,8 @@
       const capturas = vistas.map(function (vista, indice) {
         const mapa = mapasManuais.find(function (item) { return item.dataset.mapaEditor === vista; });
         const camadaDaCaptura = mapa.querySelector("[data-camada-editor]");
-        const semLogo = !paisagem && vistas.length === 2 && indice === 0;
-        const segundaPagina = !paisagem && indice === 1;
+        const semLogo = paisagem && indice === 0;
+        const segundaPagina = paisagem && indice === 1;
         const base = obterFonteDaBase(camadaDaCaptura, divulgacao);
         const imagemBase = mapa.querySelector("[data-mapa-base]");
         const baseSemLogo = semLogo && !divulgacao && imagemBase?.dataset.srcClinica &&
