@@ -1134,38 +1134,118 @@
     atualizarTodasAsLinhas();
   }
 
-  document.addEventListener("keydown", function (evento) {
+  const passosParaDesfazer = [];
+  const passosParaRefazer = [];
+  let estadoAposDesfazer = null;
+  const assinaturaDoPasso = ({ ativa, escolha, especial, hidrosalpinge, especialSagital, ...conteudo }) => JSON.stringify(conteudo);
+
+  function registrarPasso() {
+    if (window.endomapaEditorManual.ocupado() || window.endomapaHistoricoManual?.ocupado()) return;
+    const montagem = capturarMontagemEditavel();
+    const assinatura = assinaturaDoPasso(montagem);
+    if (passosParaDesfazer.at(-1)?.assinatura === assinatura) return;
+    passosParaDesfazer.push({ montagem, assinatura });
+    if (passosParaDesfazer.length > 25) passosParaDesfazer.shift();
+  }
+
+  function editorAberto() {
     const editor = camada.closest('[data-tela="editor-manual"]');
-    if (!editor || editor.closest("[hidden], [inert]") || evento.defaultPrevented || evento.isComposing || evento.altKey) return;
+    return editor && !editor.closest("[hidden], [inert]") ? editor : null;
+  }
+
+  for (const tipo of ['pointerdown', 'click', 'focusin']) {
+    document.addEventListener(tipo, evento => {
+      if (!(evento.target instanceof Element) || !editorAberto()?.contains(evento.target)) return;
+      if (tipo === 'focusin' && !evento.target.matches('input, textarea, select, [contenteditable]')) return;
+      registrarPasso();
+    }, true);
+  }
+
+  function navegarEdicao(refazer) {
+    const montagem = capturarMontagemEditavel();
+    const assinatura = assinaturaDoPasso(montagem);
+    if (estadoAposDesfazer !== assinatura) passosParaRefazer.length = 0;
+    const origem = refazer ? passosParaRefazer : passosParaDesfazer;
+    const destino = refazer ? passosParaDesfazer : passosParaRefazer;
+    while (origem.at(-1)?.assinatura === assinatura) origem.pop();
+    const passo = origem.at(-1);
+    if (!passo) return;
+    try {
+      restaurarMontagemEditavel(passo.montagem, true);
+      selecionada?.classList.remove('lesao-editavel--selecionada');
+      selecionada = null;
+      selecoesPorVista.clear();
+      controles.hidden = true;
+      origem.pop();
+      destino.push({ montagem, assinatura });
+      estadoAposDesfazer = assinaturaDoPasso(capturarMontagemEditavel());
+      mostrar(refazer ? 'Alteração refeita.' : 'Alteração desfeita.');
+    } catch (erro) {
+      mostrar(erro.message);
+    }
+  }
+
+  document.addEventListener("keydown", function (evento) {
+    if (!editorAberto() || evento.defaultPrevented || evento.isComposing || evento.altKey) return;
     const alvo = evento.target;
-    if (alvo instanceof Element && (alvo.closest("input, textarea, select, [role='textbox'], .documento-textos, .documento-opcoes, .documento-texto") || alvo.isContentEditable)) {
+    if (alvo instanceof Element && (alvo.closest("input, textarea, select, [role='textbox'], .documento-textos, .documento-opcoes") || alvo.isContentEditable)) {
       const controleAnastomose=evento.key==='Delete'&&alvo.closest('.anastomoses')&&alvo.matches('select,input[type="range"]');
       if(!controleAnastomose)return;
     }
     const tecla = evento.key.toLowerCase();
     const comando = evento.ctrlKey || evento.metaKey;
-    if (comando && !evento.shiftKey && tecla === "c" && selecionada?.isConnected) {
+    const caixa = alvo instanceof Element && alvo.closest('.documento-texto');
+    const texto = caixa && documento?.textoDoBotao(caixa);
+    if (window.endomapaEditorManual.ocupado() || window.endomapaHistoricoManual?.ocupado()) return;
+    if (comando && (tecla === 'z' || (!evento.shiftKey && tecla === 'y'))) {
+      evento.preventDefault();
+      if (!evento.repeat) navegarEdicao(tecla === 'y' || evento.shiftKey);
+    } else if (comando && !evento.shiftKey && (tecla === 'c' || tecla === 'x') && texto) {
+      evento.preventDefault();
+      imagemCopiada = { caixaDeTexto: { ...texto } };
+      if (tecla === 'x') {
+        registrarPasso();
+        documento.excluirTexto(vistaAtiva, texto);
+      }
+      mostrar(tecla === 'x' ? 'Caixa de texto recortada.' : 'Caixa de texto copiada.');
+    } else if (comando && !evento.shiftKey && (tecla === "c" || tecla === "x") && selecionada?.isConnected) {
       evento.preventDefault();
       imagemCopiada = { src: selecionada.querySelector("img").getAttribute("src"), dados: { ...selecionada.dataset } };
       quantidadeDeColagens = 0;
-      mostrar(`${selecionada.dataset.nome.replace("Mioma submucoso", "Leiomioma")} copiada com os ajustes atuais. Use Ctrl+V para colar.`);
+      if (tecla === 'x') {
+        registrarPasso();
+        removerSelecionada();
+      }
+      mostrar(`${imagemCopiada.dados.nome} ${tecla === 'x' ? 'recortada' : 'copiada'} com os ajustes atuais. Use Ctrl+V para colar.`);
     } else if (comando && !evento.shiftKey && tecla === "v" && imagemCopiada) {
       evento.preventDefault();
-      if(imagemCopiada.dados.nome==='Istmocele'&&!ehVistaSagital(vistaAtiva)){mostrar('Escolha a vista sagital para colar a istmocele.');return;}
       if (evento.repeat) return;
+      registrarPasso();
+      if (imagemCopiada.caixaDeTexto) {
+        if (documento.colarTexto(vistaAtiva, imagemCopiada.caixaDeTexto)) mostrar('Caixa de texto colada.');
+        return;
+      }
+      if (imagemCopiada.dados.nome === 'Istmocele' && !ehVistaSagital(vistaAtiva)) { mostrar('Escolha a vista sagital para colar a istmocele.'); return; }
       const dados = { ...imagemCopiada.dados };
       delete dados.id;
-      delete dados.paredePar;
       const deslocamento = (++quantidadeDeColagens % 6) * 3;
       for (const campo of ["x", "y", "medidaX", "medidaY"]) {
         dados[campo] = String(limitar(Number(dados[campo]) + deslocamento, 4, 96));
       }
+      delete dados.paredePar;
       adicionarLesao(imagemCopiada.src, dados.nome, dados.proporcao, dados.semRecorte, dados.tamanho, dados.giro, dados.tamanhoMinimo, dados);
       selecionada.focus({ preventScroll: true });
-      mostrar(`${dados.nome.replace("Mioma submucoso", "Leiomioma")} colada com os ajustes copiados. Arraste para posicioná-la.`);
-    } else if (!comando && !evento.shiftKey && tecla === "delete" && !evento.repeat) {
-      if(selecionada?.isConnected){evento.preventDefault();removerSelecionada();}
-      else if(window.endocartaAnastomoses.removerSelecionada(vistaAtiva))evento.preventDefault();
+      mostrar(`${dados.nome} colada com os ajustes copiados. Arraste para posicioná-la.`);
+    } else if (!comando && !evento.shiftKey && tecla === 'delete' && texto) {
+      evento.preventDefault();
+      if (evento.repeat) return;
+      registrarPasso();
+      documento.excluirTexto(vistaAtiva, texto);
+    } else if (!comando && !evento.shiftKey && tecla === "delete") {
+      if (evento.repeat) return;
+      registrarPasso();
+      if (selecionada?.isConnected) { evento.preventDefault(); removerSelecionada(); }
+      else if (window.endocartaAnastomoses.removerSelecionada(vistaAtiva)) evento.preventDefault();
     }
   });
 
@@ -1236,6 +1316,7 @@
     delete lesao.dataset.peritonioTrecho;
     atualizarRecorte(lesao);
     lesao.addEventListener("pointerdown", iniciarMovimento);
+    lesao.addEventListener("focus", () => selecionar(lesao));
     lesao.addEventListener("click", function (evento) {
       if (nome !== nomeSuperficial || evento.detail === 0) selecionar(lesao);
     });
@@ -2031,7 +2112,7 @@
     return { modelos, ids, vistas };
   }
 
-  function restaurarMontagemEditavel(montagem) {
+  function restaurarMontagemEditavel(montagem, navegandoEdicao = false) {
     if (exportacaoEmAndamento) throw new Error('Aguarde a exportação terminar.');
     const { modelos, ids, vistas } = validarMontagemEditavel(montagem);
     window.endocartaAnastomoses.restaurar(vistas);
@@ -2052,7 +2133,13 @@
     if (controleTransparenciaCinza) controleTransparenciaCinza.value = String(montagem.transparenciaCinza ?? 0);
     atualizarEscalaCinza();
     definirCaneta(null);
-    selecionada = null; selecoesPorVista.clear(); imagemCopiada = null;
+    if (!navegandoEdicao) {
+      passosParaDesfazer.length = 0;
+      passosParaRefazer.length = 0;
+      estadoAposDesfazer = null;
+      imagemCopiada = null;
+    }
+    selecionada = null; selecoesPorVista.clear();
     mapasManuais.forEach(mapa => {
       mapa.querySelector('[data-camada-editor]').replaceChildren();
       const c = canetas.get(mapa.dataset.mapaEditor); c.limparBorracha(); c.tracos = []; c.atualizar(); redesenharCaneta(c);
@@ -2079,7 +2166,6 @@
       const c = canetas.get(id); c.tracos = JSON.parse(JSON.stringify(vistas[id].tracos)); redesenharCaneta(c); c.atualizar();
     });
     anotacoesOcultas=Boolean(montagem.anotacoesOcultas);atualizarBotaoAnotacoes();
-    documento?.restaurar(montagem.documento);
     const seletorEspecial=document.querySelector('[data-mapa-especial]');
     if(montagem.especial==='utero-retrofletido'&&!seletorEspecial.querySelector('[value="utero-retrofletido"]')) {
       const legado=document.createElement('option');legado.value='utero-retrofletido';
@@ -2093,6 +2179,8 @@
     incluirSagital.checked = montagem.especialSagital === true;
     document.querySelector(`input[name="vistas-editor"][value="${montagem.escolha}"]`).checked = true;
     aplicarVistasManuais(montagem.escolha); ativarVista(montagem.ativa);
+    documento?.restaurar(montagem.documento);
+    documento?.ativar(vistaAtiva);
     controles.hidden = !selecionada;
     mostrar('Montagem aberta. Você pode continuar editando.');
     } finally {restaurandoMontagem=false; atualizarAlcasDiretas(); window.endocartaAtualizarLogoCoronal?.();}
@@ -2257,10 +2345,11 @@
     return base?.src || "assets/mapa-base-coronal.png";
   }
 
-  function fotografarAssinatura(camadaDaCaptura = camada) {
+  function fotografarAssinatura(camadaDaCaptura = camada, opcoes = {}) {
     window.endocartaAtualizarLogoCoronal?.();
     const assinatura = camadaDaCaptura.closest("[data-mapa-editor]")?.querySelector("[data-assinatura-manual]");
     if (!assinatura || assinatura.hidden) return null;
+    if (opcoes.semLogo || opcoes.semAssinatura) return window.endomapaFotografarIdentificacao(assinatura, opcoes);
     const copia = document.createElement("canvas");
     copia.width = assinatura.width;
     copia.height = assinatura.height;
@@ -2277,8 +2366,9 @@
     const transparenciaCinza = obterTransparenciaCinza();
     const divulgacao = podeExportarDivulgacao && Boolean(exportarDivulgacao?.checked);
     const opcaoVistas = document.querySelector('input[name="vistas-editor"]:checked')?.value || vistaAtiva;
-    const vistas = paisagemAtiva() ? ["coronal", "sagital"] : vistasDaEscolha(opcaoVistas);
-    const escolha = paisagemAtiva()?"coronal-sagital-paisagem":vistas.length === 2 && opcaoVistas === 'especiais' ? `${vistas[0]}-sagital` : resolverVista(opcaoVistas);
+    const paisagem = paisagemAtiva();
+    const vistas = paisagem ? ["coronal", "sagital"] : vistasDaEscolha(opcaoVistas);
+    const escolha = paisagem?"coronal-sagital-paisagem":vistas.length === 2 && opcaoVistas === 'especiais' ? `${vistas[0]}-sagital` : resolverVista(opcaoVistas);
     if (!conferirIdentificacaoParaExportar()) return;
     estadoMapa.hidden = false;
     definirExportacaoEmAndamento(true);
@@ -2286,10 +2376,17 @@
     try {
       // Todas as páginas conservam base, lesões e textos do instante do clique.
       // Não é preciso trocar a vista ativa nem alterar a montagem do usuário.
-      const capturas = vistas.map(function (vista) {
+      const capturas = vistas.map(function (vista, indice) {
         const mapa = mapasManuais.find(function (item) { return item.dataset.mapaEditor === vista; });
         const camadaDaCaptura = mapa.querySelector("[data-camada-editor]");
-        return { vista, identidadeContatos:window.endocartaIdentidade?.capturar(vista)?.endocarta, rotulosAnastomoses:window.endocartaAnastomoses.capturarRotulos(vista), anastomoses: window.endocartaAnastomoses.capturar(vista), orgaos: fotografarOrgaos(vista, divulgacao), documento: documento?.capturar(true), base: obterFonteDaBase(camadaDaCaptura, divulgacao), assinatura: divulgacao ? null : fotografarAssinatura(camadaDaCaptura), lesoes: fotografarLesoes(camadaDaCaptura), caneta: fotografarCaneta(camadaDaCaptura) };
+        const semLogo = !paisagem && vistas.length === 2 && indice === 0;
+        const segundaPagina = !paisagem && indice === 1;
+        const base = obterFonteDaBase(camadaDaCaptura, divulgacao);
+        const imagemBase = mapa.querySelector("[data-mapa-base]");
+        const baseSemLogo = semLogo && !divulgacao && imagemBase?.dataset.srcClinica &&
+          base === new URL(imagemBase.dataset.srcClinica, document.baseURI).href
+          ? obterFonteDaBase(camadaDaCaptura, true) : null;
+        return { vista, segundaPagina, semContatos: semLogo, baseSemLogo, identidadeContatos:window.endocartaIdentidade?.capturar(vista)?.endocarta, rotulosAnastomoses:window.endocartaAnastomoses.capturarRotulos(vista), anastomoses: window.endocartaAnastomoses.capturar(vista), orgaos: fotografarOrgaos(vista, divulgacao), documento: documento?.capturar(true), base, assinatura: divulgacao ? null : fotografarAssinatura(camadaDaCaptura, { semLogo, semAssinatura: segundaPagina }), lesoes: fotografarLesoes(camadaDaCaptura), caneta: fotografarCaneta(camadaDaCaptura) };
       });
       if (!capturas.some(function (captura) { return captura.anastomoses.length || captura.lesoes.length || captura.orgaos || captura.caneta || captura.documento?.textos[captura.vista]?.some(t => t.texto.trim()); })) {
         estadoMapa.textContent = "Adicione pelo menos uma lesão, um texto ou um desenho às vistas selecionadas antes de gerar o PDF.";
@@ -2297,13 +2394,14 @@
       }
       const paginas = [];
       for (const captura of capturas) {
-        const { canvas } = await renderizarMontagem(captura.lesoes, { anastomoses: captura.anastomoses, identidadeContatos:captura.identidadeContatos, escalaCinza, transparenciaCinza, folhaAbdome: window.endocartaFolhaAbdome.aceita(captura.vista) }, false, captura.base, captura.assinatura, captura.caneta, captura.orgaos);
+        const { canvas } = await renderizarMontagem(captura.lesoes, { anastomoses: captura.anastomoses, identidadeContatos:captura.identidadeContatos, escalaCinza, transparenciaCinza, semContatos: captura.semContatos, baseSemLogo: captura.baseSemLogo, folhaAbdome: window.endocartaFolhaAbdome.aceita(captura.vista) }, false, captura.base, captura.assinatura, captura.caneta, captura.orgaos);
         desenharRotulos(canvas.getContext("2d"), canvas, captura.lesoes);
         desenharRotulos(canvas.getContext("2d"), canvas, captura.rotulosAnastomoses);
         if (captura.caneta) canvas.getContext("2d").drawImage(captura.caneta, 0, 0, canvas.width, canvas.height);
-        paginas.push({ vista: captura.vista, canvas: documento?.compor(canvas, captura.documento, captura.vista, c => finalizarFolha(c, captura.vista, captura.assinatura,captura.identidadeContatos)) || finalizarFolha(canvas, captura.vista, captura.assinatura,captura.identidadeContatos) });
+        const finalizar = c => finalizarFolha(c, captura.vista, captura.assinatura, captura.identidadeContatos, captura.semContatos);
+        paginas.push({ vista: captura.vista, canvas: documento?.compor(canvas, captura.documento, captura.vista, finalizar, captura.segundaPagina) || finalizar(canvas) });
       }
-      if (paisagemAtiva()) paginas.splice(0, paginas.length, {canvas: juntarMapas(paginas.map(p=>p.canvas)), paisagem:true});
+      if (paisagem) paginas.splice(0, paginas.length, {canvas: juntarMapas(paginas.map(p=>p.canvas)), paisagem:true});
       const arquivo = window.endomapaGerarPdfA4(paginas);
       const endereco = URL.createObjectURL(arquivo);
       let registro;
@@ -2326,11 +2424,11 @@
     }
   }
 
-  function finalizarFolha(canvas, vista, assinatura, estadoIdentidade) {
+  function finalizarFolha(canvas, vista, assinatura, estadoIdentidade, semContatos = false) {
     if (!window.endocartaFolhaAbdome.aceita(vista)) return canvas;
     const folha = window.endocartaFolhaAbdome.compor(canvas);
     if (assinatura) folha.getContext('2d').drawImage(assinatura, 0, 0, folha.width, folha.height);
-    desenharContatosEndomapa(folha,estadoIdentidade);
+    if (!semContatos) desenharContatosEndomapa(folha,estadoIdentidade);
     return folha;
   }
 
@@ -2460,6 +2558,17 @@
     }
 
     if (orgaos) contexto.drawImage(orgaos, 0, 0, canvas.width, canvas.height);
+    if (opcoes.baseSemLogo) {
+      // A logo da Centrus está incorporada à base, no canto superior direito.
+      const neutra = await carregarImagem(opcoes.baseSemLogo);
+      const x = Math.floor(canvas.width * 0.79);
+      const altura = Math.ceil(canvas.height * 0.115);
+      contexto.clearRect(x, 0, canvas.width - x, altura);
+      contexto.drawImage(neutra, neutra.naturalWidth * x / canvas.width, 0,
+        neutra.naturalWidth * (canvas.width - x) / canvas.width, neutra.naturalHeight * altura / canvas.height,
+        x, 0, canvas.width - x, altura);
+    }
+
     const miomaCuffs=await window.endocartaMiomaSubmucoso.compor(canvas,lesoes,geometriaDaLesao,carregarImagem,opcoes.semLesoes);
     window.endocartaAnastomoses.compor(canvas, anastomoses);
     if (escalaCinza || transparenciaCinza > 0) {
@@ -2481,7 +2590,7 @@
     if (orgaos?.lesoesParede && !opcoes.semLesoes) contexto.drawImage(orgaos.lesoesParede, 0, 0, canvas.width, canvas.height);
     if (orgaos?.anotacoesParede) contexto.drawImage(orgaos.anotacoesParede, 0, 0, canvas.width, canvas.height);
     if (assinatura && !opcoes.folhaAbdome) contexto.drawImage(assinatura, 0, 0, canvas.width, canvas.height);
-    if (!incluirMascaras && !opcoes.folhaAbdome) desenharContatosEndomapa(canvas,opcoes.identidadeContatos);
+    if (!incluirMascaras && !opcoes.folhaAbdome && !opcoes.semContatos) desenharContatosEndomapa(canvas,opcoes.identidadeContatos);
     const mascaras = [];
     // Uma única tela reutilizada mantém a rasterização nas coordenadas absolutas
     // originais. O resultado guarda somente os recortes alfa, nunca a anatomia.

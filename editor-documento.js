@@ -4,6 +4,7 @@
     const copiar = valor => JSON.parse(JSON.stringify(valor));
     const limite = (n, max) => Math.max(0, Math.min(max, n));
     const vistas = {};
+    const itensDosBotoes = new WeakMap();
     const ajustes = document.createElement('div'); ajustes.className = 'documento-ajustes';
     const controles = document.querySelector('[data-controles-lesao]');
     controles.before(ajustes); ajustes.append(controles);
@@ -130,13 +131,14 @@
       barra.querySelector('[data-excluir-texto]').onclick = () => { estado.textos = estado.textos.filter(t => t !== estado.selecionado); selecionar(null); desenhar(id); };
       estado.criarBotao = item => {
         const botao = document.createElement('button'); botao.type = 'button'; botao.className = 'documento-texto';
+        itensDosBotoes.set(botao, item);
         botao.setAttribute('aria-label', item.texto || 'Caixa de texto vazia');
         const imagem = imagemTexto(item.texto || 'Digite seu texto', estiloTexto(id));
         botao.append(imagem); botao.style.width = `${imagem.width / 1086 * 100}%`;
         botao.style.left = `${item.x}%`; botao.style.top = `${item.y}%`;
         botao.onclick = () => selecionar(item);
         botao.onpointerdown = evento => {
-          evento.preventDefault(); selecionar(item); botao.setPointerCapture(evento.pointerId);
+          evento.preventDefault(); botao.focus({ preventScroll: true }); selecionar(item); botao.setPointerCapture(evento.pointerId);
           const rect = desenho.getBoundingClientRect(), inicio = { x: evento.clientX, y: evento.clientY, px: item.x, py: item.y };
           botao.onpointermove = e => {
             item.x = limite(inicio.px + (e.clientX - inicio.x) / rect.width * 100, Math.max(0, 100 - imagem.width / 1086 * 100));
@@ -179,6 +181,24 @@
     Object.values(vistas).forEach(v => observador.observe(v.camada));
     window.addEventListener('resize', () => Object.keys(vistas).forEach(desenhar));
     return {
+      textoDoBotao: botao => itensDosBotoes.get(botao),
+      excluirTexto(id, item) {
+        const estado = vistas[id];
+        estado.textos = estado.textos.filter(texto => texto !== item);
+        estado.selecionar(null);
+        desenhar(id);
+        estado.camada.closest('[data-mapa-editor]').focus({ preventScroll: true });
+      },
+      colarTexto(id, texto) {
+        const estado = vistas[id];
+        if (estado.textos.length >= 50) return false;
+        const item = { ...texto, x: texto.x + 3, y: texto.y + 3 };
+        estado.textos.push(item);
+        estado.selecionar(item);
+        desenhar(id);
+        estado.camada.lastElementChild.focus({ preventScroll: true });
+        return true;
+      },
       atualizarFonte(){Object.keys(vistas).forEach(desenhar);},
       ativar(id) { Object.entries(vistas).forEach(([vista, estado]) => { estado.barra.hidden = vista !== id; }); },
       capturar: (aparencia = false) => copiar({ cabecalho, textos: Object.fromEntries(Object.entries(vistas).map(([id, v]) => [id, v.textos])), ...(aparencia ? { estilos: Object.fromEntries(Object.keys(vistas).map(id => [id, estiloTexto(id)])) } : {}) }),
@@ -201,7 +221,7 @@
       apagarTexto(id,x,y){const e=vistas[id];const botoes=[...e.camada.children];e.textos=e.textos.filter((t,i)=>{const r=botoes[i]?.getBoundingClientRect();return !r||x<r.left||x>r.right||y<r.top||y>r.bottom});e.selecionar(null,false);desenhar(id);},
       restaurarTextos(id,textos){const e=vistas[id];e.textos=copiar(textos||[]);e.selecionar(null,false);desenhar(id);},
       temTexto: id => vistas[id].textos.some(t => t.texto.trim()),
-      compor(canvas, dados, id, finalizar = c => c) {
+      compor(canvas, dados, id, finalizar = c => c, ocultarCabecalho = false) {
         if (!dados) return finalizar(canvas);
         const ctx = canvas.getContext('2d');
         (dados.textos[id] || []).filter(t => t.texto.trim()).forEach(t => {
@@ -212,7 +232,7 @@
         const topo = imagemCabecalho(dados.cabecalho); if (!topo) return canvas;
         const resultado = document.createElement('canvas'); resultado.width = canvas.width;
         const altura = Math.round(topo.height * canvas.width / topo.width); resultado.height = canvas.height + altura;
-        resultado.getContext('2d').drawImage(topo, 0, 0, canvas.width, altura);
+        if (!ocultarCabecalho) resultado.getContext('2d').drawImage(topo, 0, 0, canvas.width, altura);
         resultado.getContext('2d').drawImage(canvas, 0, altura); return resultado;
       },
     };

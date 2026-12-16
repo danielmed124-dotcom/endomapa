@@ -217,28 +217,38 @@ function desenharRegistros(ctx,canvas,registros,centro,y){
   for(let i=0;i<linhas.length;i++){const l=linhas[i];if(i)y+=linhas[i-1].desc+4+l.asc;ctx.font=`${l.tamanho}px ${l.fonte}`;ctx.fillText(l.texto,centro-l.largura/2+l.esquerda,y,canvas.width*.62);}ctx.restore();
 }
 function adicionarRegistrosDOM(assinatura,registros){for(const r of registros){const pequeno=document.createElement('small');pequeno.textContent=r.texto;pequeno.style.display='block';pequeno.style.fontFamily=r.fonte;pequeno.style.fontSize=(r.tamanho/18*11)+'px';assinatura.append(pequeno);}}
-function desenharAssinaturaManual(canvas, nome, indicarLados = false) {
-  const contexto = canvas.getContext("2d");
+window.endomapaFotografarIdentificacao = (canvas, opcoes) => {
+  if (!perfilDosLados) return null;
+  const vista = canvas.closest('[data-mapa-editor]').dataset.mapaEditor;
+  const nome = assinaturaLegada(perfilDosLados);
+  const copia = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+  desenharAssinaturaManual(canvas, nome, vistasComLados.has(vista) && window.endomapaLados.ativo(vista),
+    copia.getContext('2d'), opcoes);
+  return copia;
+};
+
+function desenharAssinaturaManual(canvas, nome, indicarLados = false,
+  contexto = canvas.getContext("2d"), { semLogo = false, semAssinatura = false } = {}) {
   contexto.clearRect(0, 0, canvas.width, canvas.height);
   const logoPersonalizada = logoDoPerfil(perfilDosLados);
   // A identidade fica acima da anatomia para preservar a cor também nas exportações.
   const centrusAbdome = Boolean(perfilDosLados?.clinica_id) && !logoPersonalizada;
   const logoNaEsquerda = cecoPresenteNoCoronal(canvas.closest('[data-mapa-editor]'));
-  canvas.dataset.ladoLogo = logoNaEsquerda ? 'esquerdo' : 'direito';
-  canvas.hidden = !nome && !indicarLados && !logoPersonalizada && !centrusAbdome;
-  if (centrusAbdome && baseLogoCentrus.naturalWidth) {
+  if (contexto.canvas === canvas) canvas.dataset.ladoLogo = logoNaEsquerda ? 'esquerdo' : 'direito';
+  if (contexto.canvas === canvas) canvas.hidden = !nome && !indicarLados && !logoPersonalizada && !centrusAbdome;
+  if (!semLogo && centrusAbdome && baseLogoCentrus.naturalWidth) {
     const x = logoNaEsquerda ? canvas.width - 1070 : 850;
     contexto.save(); window.endocartaIdentidade?.transformar(canvas,contexto,'clinica',{x,y:0,w:220,h:160});
     contexto.drawImage(baseLogoCentrus, 850, 0, 220, 160, x, 0, 220, 160); contexto.restore();
-  } else if (!logoPersonalizada?.naturalWidth) window.endocartaIdentidade?.ocultar(canvas,'clinica');
-  if (logoPersonalizada?.naturalWidth) {
+  } else if (!semLogo && !logoPersonalizada?.naturalWidth) window.endocartaIdentidade?.ocultar(canvas,'clinica');
+  if (!semLogo && logoPersonalizada?.naturalWidth) {
     const escalaLogo=Math.min(canvas.width*.175/logoPersonalizada.naturalWidth,(perfilDosLados?.configuracoes?.logo_png ? canvas.height*.12 : Infinity)/logoPersonalizada.naturalHeight);
     const larguraLogo=logoPersonalizada.naturalWidth*escalaLogo,alturaLogo=logoPersonalizada.naturalHeight*escalaLogo;
     const x=logoNaEsquerda ? canvas.width*.026 : canvas.width*.974-larguraLogo, y=canvas.height*.018;
     contexto.save(); window.endocartaIdentidade?.transformar(canvas,contexto,'clinica',{x,y,w:larguraLogo,h:alturaLogo});
     contexto.drawImage(logoPersonalizada,x,y,larguraLogo,alturaLogo); contexto.restore();
   }
-  canvas.setAttribute("aria-label", `Assinatura: ${nome}${indicarLados ? '; E à esquerda e D à direita' : ''}`);
+  if (contexto.canvas === canvas) canvas.setAttribute("aria-label", `Assinatura: ${nome}${indicarLados ? '; E à esquerda e D à direita' : ''}`);
   // Mesma camada na tela e na captura: margens laterais, fora da anatomia.
   if (indicarLados) {
     contexto.save();
@@ -250,11 +260,12 @@ function desenharAssinaturaManual(canvas, nome, indicarLados = false) {
     contexto.fillText('D', canvas.width * 0.976, canvas.height / 2);
     contexto.restore();
   }
+  if (semAssinatura) return;
   const imagemAssinatura=window.endocartaConfiguracoes?.assinaturaImagem?.(perfilDosLados);
   const registros=registrosProfissionais(perfilDosLados);
   if (!nome && !imagemAssinatura && !registros.length) {window.endocartaIdentidade?.ocultar(canvas,'assinatura');return;}
   const x=canvas.width*.06,y=canvas.height*.94;
-  canvas.hidden=false;
+  if (contexto.canvas === canvas) canvas.hidden=false;
   if(!nome&&!imagemAssinatura){const pos=disporRegistros(contexto,canvas,registros,x,0,y-30);contexto.save();window.endocartaIdentidade?.transformar(canvas,contexto,'assinatura',{x,y:y-30,w:Math.max(30,pos.largura),h:Math.max(20,pos.final-y+32)});desenharRegistros(contexto,canvas,registros,pos.centro,pos.y);contexto.restore();return;}
   if(imagemAssinatura?.naturalWidth){
     const tamanho=window.endocartaFontes.tamanho(perfilDosLados?.configuracoes?.assinatura_tamanho,1)/10;
