@@ -22,10 +22,10 @@
   desenho.classList.toggle('utero-coronal-combinado',combinado);
   if(combinado&&window.endomapaTubas?.combinacaoPronta?.('coronal')===false)return;
   if(estado().angulo&&motor){
-   const o=window.endomapaOrgaos,t=window.endomapaTubas,chave=JSON.stringify([estado().angulo,o?.estado(),o?.ureteres(),t?.estado('coronal')]);
+   const o=window.endomapaOrgaos,t=window.endomapaTubas,chave=JSON.stringify([estado().angulo,o?.estado(),o?.ureteres(),o?.trajetoUreteres(),t?.estado('coronal')]);
    if(chave!==assinatura){
     const apenasUreteres=!t?.alterado('coronal')&&!Object.values(o?.estado()||{}).some(p=>p.x||p.y);
-    const chaveOrgaos=JSON.stringify([estado().angulo,o?.estado(),o?.ureteres(),apenasUreteres]);
+    const chaveOrgaos=JSON.stringify([estado().angulo,o?.estado(),o?.ureteres(),o?.trajetoUreteres(),apenasUreteres]);
     if(combinado&&cacheOrgaos?.chave!==chaveOrgaos)cacheOrgaos={chave:chaveOrgaos,partes:o?.fotografarCombinacao(motor.ligar,apenasUreteres)};
     const orgaos=combinado?cacheOrgaos.partes:null;
     const tubas=combinado?t?.fotografarCombinacao('coronal'):null;

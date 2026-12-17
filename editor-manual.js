@@ -1925,6 +1925,9 @@
       atualizarVisual(l);atualizarRotuloDeMedidas(l);
     });
   });
+  window.addEventListener('endomapa:alterar-trajeto-ureteres', evento => {
+    ativarVista(evento.detail.vista); definirCaneta(null); controles.hidden = true;
+  });
   window.addEventListener('endomapa:movimentar-ovarios', evento => {
     const vista=evento.detail?.vista||'coronal';
     ativarVista(vista); definirCaneta(null); controles.hidden = true;
@@ -1993,6 +1996,7 @@
         lados: window.endomapaLados?.ativo(vista),
         ovarios: orgaosDaVista(vista)?.estado(),
         ureteres: orgaosDaVista(vista)?.ureteres(),
+        trajetoUreteres: orgaosDaVista(vista)?.trajetoUreteres(),
         utero: uteroDaVista(vista)?.estado(),
         tubas: window.endomapaTubas?.estado(vista),
         parede: vista === 'parede-abdominal' ? window.endomapaParede?.estado() : undefined,
@@ -2064,6 +2068,7 @@
       window.endocartaAnastomoses.validar(id,vista?.anastomoses);
       if (vista?.lados !== undefined && typeof vista.lados !== 'boolean') falhar();
       orgaosDaVista(id)?.validar(vista?.ovarios);
+      orgaosDaVista(id)?.validarTrajeto(vista?.trajetoUreteres);
       if (orgaosDaVista(id) && vista?.ureteres !== undefined && typeof vista.ureteres !== 'boolean') falhar();
       uteroDaVista(id)?.validar(vista?.utero);
       window.endomapaTubas?.validar(id,vista?.tubas);
@@ -2122,7 +2127,7 @@
     window.endomapaLados?.restaurar(Object.fromEntries(ids.map(id => [id, vistas[id].lados])));
     ids.forEach(id=>window.dispatchEvent(new CustomEvent('endocarta:identidade-redesenhar',{detail:id})));
     if(window.endomapaOrgaos?.restaurarTodas)window.endomapaOrgaos.restaurarTodas(vistas);
-    else window.endomapaOrgaos?.restaurar(vistas.coronal.ovarios,vistas.coronal.ureteres);
+    else window.endomapaOrgaos?.restaurar(vistas.coronal.ovarios,vistas.coronal.ureteres,vistas.coronal.trajetoUreteres);
     window.endocartaTamanhoOrgaos?.restaurar(montagem.tamanhosOrgaos);
     window.endomapaUtero?.restaurar(vistas.sagital.utero);
     window.endomapaUteroCoronal?.restaurar(vistas.coronal.utero);

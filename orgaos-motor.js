@@ -12,7 +12,99 @@ window.endomapaCriarOrgaos = async function(canvas, fontes, opcoes) {
  const lados=opcoes.lados||Object.keys(grupos);
  const limites={esquerdo:{minX:-90,maxX:530},direito:{minX:-530,maxX:90}};
  const imagens={},camadas={},paths={};
- let ureteresAtivos=false,camadaUreteres,semTubas=false;
+ let ureteresAtivos=false,camadaUreteres,semTubas=false,trajetoUreteres;
+ const eixosUreteres={
+  esquerdo:'M 425 539 C 427 573 435 613 435 653 C 437 715 412 745 384 786 C 359 822 334 889 324 943',
+  direito:'M 682 522 C 681 558 669 604 669 648 C 668 716 687 754 712 796 C 737 838 759 901 763 951'
+ };
+ const guiasUreteres=Object.fromEntries(Object.entries(eixosUreteres).map(([lado,d])=>{
+  const eixo=document.createElementNS('http://www.w3.org/2000/svg','path');
+  eixo.setAttribute('d',d);
+  const comprimento=eixo.getTotalLength();
+  return [lado,Array.from({length:6},(_,i)=>eixo.getPointAtLength(comprimento*i/5))];
+ }));
+ const areasUreteres={esquerdo:{x:299,y:515,w:170,h:455},direito:{x:636,y:505,w:155,h:465}};
+ const contornosTubasFixas={
+  esquerdo:'M 414 466 C 378 475 365 506 340 529 C 316 550 273 557 253 582 C 229 609 237 638 235 672 C 233 700 213 730 218 765 C 221 803 247 833 278 841 C 316 849 343 828 357 803 C 366 785 372 770 373 757 L 352 758 C 346 778 338 797 319 808 C 289 828 258 808 251 779 C 244 752 258 718 267 692 C 275 666 266 635 273 611 C 283 583 331 571 359 546 C 384 524 391 504 421 494 Z',
+  direito:'M 681 465 C 715 473 738 508 761 533 C 782 555 818 557 847 585 C 875 611 867 655 869 686 C 873 720 888 750 889 779 C 890 819 868 852 839 866 C 809 882 782 871 760 851 C 738 832 725 800 719 775 L 741 769 C 750 791 757 814 775 829 C 796 849 821 842 836 823 C 856 798 850 771 844 746 C 837 720 826 695 826 671 C 827 640 830 615 812 600 C 789 580 761 578 739 555 C 715 529 704 501 675 491 Z'
+ };
+ const deformadoresUreteres={};
+ let camadaAjustada, camadaComSobreposicao, assinaturaSobreposicao;
+ function camadaDoTrajeto(){
+  if(!camadaUreteres||!trajetoUreteres)return camadaUreteres;
+  if(camadaAjustada)return camadaAjustada;
+  camadaAjustada=novoCanvas();
+  const destino=camadaAjustada.getContext('2d');
+  for(const [lado,area] of Object.entries(areasUreteres)){
+   const ajustes=trajetoUreteres[lado];
+   if(!ajustes.some(p=>p.x||p.y)){
+    destino.drawImage(camadaUreteres,area.x,area.y,area.w,area.h,area.x,area.y,area.w,area.h);
+    continue;
+   }
+   const guias=guiasUreteres[lado].map(p=>p.y);
+   const deslocamentos=[{x:0,y:0},...ajustes,{x:0,y:0}];
+   deformadoresUreteres[lado]??=window.criarFaixaTexturizada(
+    camadaUreteres,eixosUreteres[lado],17,area,{suavidade:1.3,atenuacaoBorda:1.45}
+   );
+   const deformada=deformadoresUreteres[lado].desenhar((x,y)=>{
+    const fim=guias.findIndex((altura,i)=>i>0&&y<=altura);
+    if(fim<0||y<=guias[0])return {x,y};
+    const t=suavizar((y-guias[fim-1])/(guias[fim]-guias[fim-1]));
+    const a=deslocamentos[fim-1],b=deslocamentos[fim];
+    return {x:x+a.x+(b.x-a.x)*t,y:y+a.y+(b.y-a.y)*t};
+   });
+   destino.drawImage(deformada,0,0);
+  }
+  return camadaAjustada;
+ }
+ function ureteresAtrasDosOrgaos(ocultarTubas=false){
+  const camada=camadaDoTrajeto();
+  if(!trajetoUreteres||!camada)return camada;
+  const ladosFixos=lados.filter(lado=>!grupos[lado].x&&!grupos[lado].y);
+  const assinatura=`${ladosFixos.join(',')}:${ocultarTubas}`;
+  if(camadaComSobreposicao&&assinatura===assinaturaSobreposicao)return camadaComSobreposicao;
+  camadaComSobreposicao=novoCanvas();
+  assinaturaSobreposicao=assinatura;
+  const g=camadaComSobreposicao.getContext('2d');
+  g.drawImage(camada,0,0);
+  // A base já contém essas estruturas. Retirar só o ureter da região
+  // cruzada deixa aparecer a textura original e a sombra da borda.
+  g.globalCompositeOperation='destination-out';
+  g.filter='blur(1.5px)';
+  g.lineCap='round';
+  g.lineJoin='round';
+  for(const lado of ladosFixos){
+   const {caminhoLigamento}=camadas[lado];
+   g.lineWidth=22;
+   g.stroke(new Path2D(caminhoLigamento));
+   {
+    // Silhuetas contínuas do ovário e do ligamento na imagem-base.
+    const ovarioComLigamento=lado==='esquerdo'
+     ?'M 409 502 C 386 516 375 545 366 573 C 359 599 344 611 322 624 C 281 648 258 687 250 732 C 245 763 255 795 286 807 C 312 817 340 802 359 782 C 382 756 395 714 399 680 C 402 650 394 628 379 613 C 383 591 391 566 401 546 C 407 529 415 519 419 509 Z'
+     :'M 687 499 C 712 511 726 543 736 575 C 742 598 754 613 775 629 C 807 652 828 687 839 721 C 851 759 850 792 833 812 C 815 830 787 832 763 816 C 733 796 717 761 704 727 C 691 693 694 658 708 632 C 715 615 708 594 703 572 C 696 545 688 525 676 508 Z';
+    g.fill(new Path2D(ovarioComLigamento));
+   }
+   if(!ocultarTubas){
+    {
+     g.fill(new Path2D(contornosTubasFixas[lado]));
+     // A trompa encosta no ovário na curva inferior. O encontro das duas
+     // silhuetas também encobre o ureter, inclusive na borda iluminada.
+     const encontro=lado==='esquerdo'
+      ?'M 250 783 C 268 798 292 801 313 785 L 336 771 C 333 793 316 815 291 824 C 274 823 257 814 250 800 Z'
+      :'M 768 791 C 786 805 814 804 844 779 C 846 805 834 829 814 841 C 794 848 776 827 768 809 Z';
+     g.fill(new Path2D(encontro));
+    }
+   }
+   {
+    // A entrada proximal fica atrás da inserção junto ao útero.
+    const insercaoProximal=lado==='esquerdo'
+     ?'M 403 496 C 422 503 430 517 437 535 L 427 558 C 417 545 407 547 393 556 C 402 539 407 517 403 496 Z'
+     :'M 687 493 C 689 514 689 527 699 545 C 699 553 691 558 679 561 L 670 559 L 661 536 C 668 518 676 502 687 493 Z';
+    g.fill(new Path2D(insercaoProximal));
+   }
+  }
+  return camadaComSobreposicao;
+ }
  const novoCanvas=()=>Object.assign(document.createElement('canvas'),{width:W,height:H});
  const carregar=src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Não foi possível carregar '+src));img.src=fontes[src.split('?')[0]]||src});
  const suavizar=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
@@ -74,7 +166,7 @@ window.endomapaCriarOrgaos = async function(canvas, fontes, opcoes) {
  function renderizar(){
   ctx.clearRect(0,0,W,H);
   for(const lado of lados)if(grupos[lado].x||grupos[lado].y)ctx.drawImage(camadas[lado].fundo,0,0);
-  if(ureteresAtivos&&camadaUreteres)ctx.drawImage(camadaUreteres,0,0);
+  if(ureteresAtivos&&camadaUreteres)ctx.drawImage(ureteresAtrasDosOrgaos(semTubas),0,0);
   // Limpeza do lugar antigo -> ureteres fixos -> ovários em primeiro plano.
   for(const lado of lados)if(ureteresAtivos||grupos[lado].x||grupos[lado].y)desenharGrupo(lado);
  }
@@ -82,7 +174,7 @@ window.endomapaCriarOrgaos = async function(canvas, fontes, opcoes) {
   fotografarFrente(){const c=novoCanvas(),g=c.getContext('2d');for(const lado of lados){const p=grupos[lado];g.drawImage(camadas[lado].frente,p.x,p.y);}return c;},
   fotografarCombinacao(ligar,apenasUreteres=false){
    const partes=Object.fromEntries(['limpeza','ligamentos','tubas','ovarios'].map(k=>[k,novoCanvas()]));
-   partes.ureteres=ureteresAtivos?camadaUreteres:null;
+   partes.ureteres=ureteresAtivos?(apenasUreteres?ureteresAtrasDosOrgaos():camadaDoTrajeto()):null;
    partes.apenasUreteres=apenasUreteres;
    for(const lado of lados){
     if(apenasUreteres){partes.ovarios.getContext('2d').drawImage(camadas[lado].frente,0,0);continue;}
@@ -99,7 +191,12 @@ window.endomapaCriarOrgaos = async function(canvas, fontes, opcoes) {
   },
   transformarTuba:(lado,p)=>transformarEixo(lado,p.x,p.y),
   ureteresProntos,
-  definirUreteres(valor){ureteresAtivos=valor===true;renderizar()},
+  guiasUreteres:Object.fromEntries(Object.entries(guiasUreteres).map(([lado,pontos])=>[lado,pontos.slice(1,-1)])),
+  definirUreteres(valor,trajeto){
+   ureteresAtivos=valor===true;
+   if(trajeto!==trajetoUreteres){camadaAjustada=null;camadaComSobreposicao=null;}
+   trajetoUreteres=trajeto;renderizar();
+  },
   estado:()=>Object.fromEntries(Object.entries(grupos).map(([lado,g])=>[lado,{x:g.x,y:g.y}])),
   mover(lado,x,y){if(!lados.includes(lado))return;const g=grupos[lado],lim=limites[lado];g.x=Math.max(lim.minX,Math.min(lim.maxX,x));g.y=Math.max(-360,Math.min(200,y));renderizar()},
   restaurar(valores){for(const lado of Object.keys(grupos)){grupos[lado].x=lados.includes(lado)?valores?.[lado]?.x||0:0;grupos[lado].y=lados.includes(lado)?valores?.[lado]?.y||0:0}renderizar()},

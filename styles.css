@@ -1724,6 +1724,33 @@ h1 span {
 .mapa-editor__orgaos { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .mapa-editor__orgaos-toque { position: absolute; inset: 0; z-index: 6; touch-action: none; cursor: grab; }
 .mapa-editor__orgaos-toque[hidden] { display: none; }
+.mapa-editor__pontos-ureteres { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.mapa-editor__pontos-ureteres[hidden],
+.mapa-editor__orgaos-acoes [data-alterar-trajeto-ureteres][hidden] { display: none; }
+.mapa-editor__pontos-ureteres button {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.mapa-editor__pontos-ureteres button::before {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin: auto;
+  border: 1px solid #f5f2e9;
+  border-radius: 50%;
+  background: #253121;
+  box-shadow: 0 0 0 1px #253121;
+}
 .mapa-editor--cinza .mapa-editor__orgaos { filter: grayscale(1); }
 
 .mapa-editor__inserir-lados[aria-pressed="true"] {
