@@ -48,6 +48,7 @@
 
   const vistaFalha = "falha-peritoneal-sagital";
   const ehVistaSagital = vista => vista === "sagital" || vista === vistaFalha;
+  const ehVistaAbdominal = vista => vista === 'parede-abdominal' || vista === 'ceco-apendice-ileo-diafragma';
   const mapasManuais = Array.from(document.querySelectorAll("[data-mapa-editor]"));
   // A ordem do documento também vale para navegação por teclado e leitura da tela.
   const painelSagital = document.querySelector('[data-vista-manual="sagital"]');
@@ -980,8 +981,8 @@
     }
     const escolha=document.querySelector('input[name="vistas-editor"]:checked')?.value;
     const vistas=vistasDaEscolha(escolha);
-    if(vistas.length!==2)return;
-    const destino=vistas.find(vista=>vista!==vistaAtiva);
+    if(vistas.length<2)return;
+    const destino=vistas[(vistas.indexOf(vistaAtiva)+1)%vistas.length];
     if(!destino)return;
     window.endomapaAbrirTela('editor-manual');
     ativarVista(destino);
@@ -1015,14 +1016,21 @@
 
   const opcaoEspecialSagital = document.createElement('label');
   opcaoEspecialSagital.className = 'opcao-vista';
-  opcaoEspecialSagital.innerHTML = 'Incluir sagital <input type="checkbox" data-especial-sagital />';
+  opcaoEspecialSagital.innerHTML = '<span>Incluir sagital</span> <input type="checkbox" data-especial-sagital />';
   document.querySelector('.opcao-vista--especiais')?.append(opcaoEspecialSagital);
   const incluirSagital = opcaoEspecialSagital.querySelector('input');
-  incluirSagital.addEventListener('change', () => {
+  const opcaoCoronalAbdominal = document.createElement('label');
+  opcaoCoronalAbdominal.className = 'opcao-vista';
+  opcaoCoronalAbdominal.innerHTML = 'Incluir coronal <input type="checkbox" data-especial-coronal />';
+  opcaoEspecialSagital.after(opcaoCoronalAbdominal);
+  const incluirCoronalAbdominal = opcaoCoronalAbdominal.querySelector('input');
+  function atualizarAssociacaoEspecial() {
     const especial = document.querySelector('input[name="vistas-editor"][value="especiais"]');
     especial.checked = true;
     especial.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  }
+  incluirSagital.addEventListener('change', atualizarAssociacaoEspecial);
+  incluirCoronalAbdominal.addEventListener('change', atualizarAssociacaoEspecial);
 
   aplicarVistasManuais(document.querySelector('input[name="vistas-editor"]:checked')?.value || "coronal");
 
@@ -1040,7 +1048,7 @@
     const temConteudo = Boolean(titulo?.value.trim()) || JSON.stringify(atual) !== JSON.stringify(montagemInicialVazia);
     if (temConteudo && !window.confirm('Deseja descartar a montagem atual e iniciar um novo mapa?')) return;
     const limpa=structuredClone(montagemInicialVazia);
-    for(const chave of ['escolha','ativa','especial','especialSagital','hidrosalpinge','histerectomia'])if(atual[chave]!==undefined)limpa[chave]=atual[chave];
+    for(const chave of ['escolha','ativa','especial','especialSagital','especialCoronal','hidrosalpinge','histerectomia'])if(atual[chave]!==undefined)limpa[chave]=atual[chave];
     limpa.escalaCinza=window.endomapaMedico?.configuracoes?.cor_mapa==='cinza';
     limpa.transparenciaCinza=window.endomapaMedico?.configuracoes?.transparencia_cinza??0;
     window.endocartaIdentidade?.preencherNovo(limpa);
@@ -1056,7 +1064,9 @@
     const opcoesHidrosalpinge = document.querySelector('[data-opcoes-hidrosalpinge]');
     if (opcoesHidrosalpinge) opcoesHidrosalpinge.hidden = escolha !== 'especiais' || document.querySelector('[data-mapa-especial]').value !== 'hidrosalpinge';
     document.querySelector('[data-opcoes-histerectomia]').hidden = escolha !== 'especiais' || document.querySelector('[data-mapa-especial]').value !== 'histerectomia';
-    opcaoEspecialSagital.hidden = escolha === "especiais" && resolverVista(escolha) === vistaFalha;
+    opcaoEspecialSagital.querySelector('span').textContent =
+      ehVistaSagital(resolverVista('especiais')) ? 'Incluir coronal' : 'Incluir sagital';
+    opcaoCoronalAbdominal.hidden = !ehVistaAbdominal(resolverVista('especiais'));
     window.endocartaMullerianas.mostrar(escolha === 'especiais' && document.querySelector('[data-mapa-especial]').value === 'malformacoes-mullerianas');
     const vistasVisiveis = vistasDaEscolha(escolha);
     escolha = resolverVista(escolha);
@@ -1065,8 +1075,7 @@
     });
     const destino = vistasVisiveis.includes(vistaAtiva) ? vistaAtiva : vistasVisiveis[0];
     ativarVista(destino);
-    if (botaoPdf) botaoPdf.textContent = paisagemAtiva()?"Gerar PDF A4 paisagem":vistasVisiveis.length === 2
-      ? "Gerar PDF A4 (2 páginas)" : `Gerar PDF A4 (${nomeDaVista(escolha)})`;
+    atualizarBotoesExportacao();
     atualizarTodasAsLinhas();
   }
 
@@ -1081,7 +1090,21 @@
   function vistasDaEscolha(escolha) {
     if (escolha === 'ambas') return ['coronal', 'sagital'];
     const vista = resolverVista(escolha);
-    return escolha === 'especiais' && vista !== vistaFalha && incluirSagital.checked ? [vista, 'sagital'] : [vista];
+    if (escolha !== 'especiais') return [vista];
+    if (ehVistaAbdominal(vista) && incluirCoronalAbdominal.checked) {
+      return incluirSagital.checked ? ['coronal', 'sagital', vista] : ['coronal', vista];
+    }
+    return incluirSagital.checked ? parDaPaisagem(vista) : [vista];
+  }
+
+  function vistasDaPaisagem(escolha = document.querySelector('input[name="vistas-editor"]:checked')?.value) {
+    if (escolha !== 'especiais') return ['coronal', 'sagital'];
+    const vistas = vistasDaEscolha(escolha);
+    return vistas.length > 1 ? vistas : parDaPaisagem(vistas[0]);
+  }
+
+  function parDaPaisagem(especial) {
+    return ehVistaSagital(especial) ? ['coronal', especial] : [especial, 'sagital'];
   }
 
   function nomeDaVista(vista) {
@@ -1122,14 +1145,15 @@
     });
     const alternar=document.querySelector('[data-alternar-mapa]');
     if(alternar){
-      alternar.disabled=vistasDaEscolha(document.querySelector('input[name="vistas-editor"]:checked')?.value).length!==2;
-      alternar.title=alternar.disabled?'Selecione duas vistas para alternar':'Ir para a outra vista selecionada';
-      alternar.setAttribute('aria-label',alternar.disabled?'Alternar vistas: selecione duas vistas':`Alternar para a vista ${ehVistaSagital(vistaAtiva)?'coronal':'sagital'}`);
+      const vistas = vistasDaEscolha(document.querySelector('input[name="vistas-editor"]:checked')?.value || vistaAtiva);
+      alternar.disabled = vistas.length < 2;
+      const proxima = vistas[(vistas.indexOf(vistaAtiva) + 1) % vistas.length];
+      alternar.title = alternar.disabled ? 'Selecione ao menos duas vistas para alternar' : `Ir para ${nomeDaVista(proxima)}`;
+      alternar.setAttribute('aria-label', alternar.title);
     }
     const indicacao = document.querySelector("[data-vista-em-edicao]");
     if (indicacao) indicacao.textContent = `Adicionando lesões à vista ${nomeDaVista(vistaAtiva)}.`;
-    if (botaoBaixar) botaoBaixar.textContent = paisagemAtiva()?"Baixar dois mapas (PNG)":`Baixar vista ${nomeDaVista(vistaAtiva)} (PNG)`;
-    if (botaoJpeg) botaoJpeg.textContent = paisagemAtiva()?"Baixar dois mapas (JPEG)":`Baixar vista ${nomeDaVista(vistaAtiva)} (JPEG)`;
+    atualizarBotoesExportacao();
     document.querySelector("[data-limpar-mapa]").textContent = `Limpar vista ${nomeDaVista(vistaAtiva)}`;
     atualizarTodasAsLinhas();
   }
@@ -1137,7 +1161,7 @@
   const passosParaDesfazer = [];
   const passosParaRefazer = [];
   let estadoAposDesfazer = null;
-  const assinaturaDoPasso = ({ ativa, escolha, especial, hidrosalpinge, especialSagital, ...conteudo }) => JSON.stringify(conteudo);
+  const assinaturaDoPasso = ({ ativa, escolha, especial, hidrosalpinge, especialSagital, especialCoronal, ...conteudo }) => JSON.stringify(conteudo);
 
   function registrarPasso() {
     if (window.endomapaEditorManual.ocupado() || window.endomapaHistoricoManual?.ocupado()) return;
@@ -2008,7 +2032,7 @@
         tracos: JSON.parse(JSON.stringify(canetas.get(vista).tracos)),
       };
     });
-    return { versao: 1, tamanhosOrgaos: window.endocartaTamanhoOrgaos?.capturar(), anotacoesOcultas, histerectomia: window.endocartaHisterectomias.capturar(), especialSagital: incluirSagital.checked, documento: documento?.capturar(), escalaCinza: Boolean(opcaoEscalaCinza?.checked), transparenciaCinza: obterTransparenciaCinza(), escolha: document.querySelector('input[name="vistas-editor"]:checked')?.value || 'coronal', especial: document.querySelector('[data-mapa-especial]').value==='malformacoes-mullerianas' ? window.endocartaMullerianas.vista() : document.querySelector('[data-mapa-especial]').value, hidrosalpinge: document.querySelector('[data-lado-hidrosalpinge]')?.value || 'hidrosalpinge-direita', ativa: vistaAtiva, vistas };
+    return { versao: 1, tamanhosOrgaos: window.endocartaTamanhoOrgaos?.capturar(), anotacoesOcultas, histerectomia: window.endocartaHisterectomias.capturar(), especialSagital: incluirSagital.checked, especialCoronal: incluirCoronalAbdominal.checked, documento: documento?.capturar(), escalaCinza: Boolean(opcaoEscalaCinza?.checked), transparenciaCinza: obterTransparenciaCinza(), escolha: document.querySelector('input[name="vistas-editor"]:checked')?.value || 'coronal', especial: document.querySelector('[data-mapa-especial]').value==='malformacoes-mullerianas' ? window.endocartaMullerianas.vista() : document.querySelector('[data-mapa-especial]').value, hidrosalpinge: document.querySelector('[data-lado-hidrosalpinge]')?.value || 'hidrosalpinge-direita', ativa: vistaAtiva, vistas };
   }
 
   function chaveModelo(src, nome) {
@@ -2047,7 +2071,9 @@
     if(montagem.anotacoesOcultas!==undefined&&typeof montagem.anotacoesOcultas!=="boolean")falhar();
     if (montagem.escalaCinza !== undefined && typeof montagem.escalaCinza !== 'boolean') falhar();
     if (montagem.transparenciaCinza !== undefined && (!Number.isInteger(montagem.transparenciaCinza) || montagem.transparenciaCinza < 0 || montagem.transparenciaCinza > 100)) falhar();
-    if (montagem.especialSagital !== undefined && typeof montagem.especialSagital !== 'boolean') falhar();
+    for (const chave of ['especialSagital', 'especialCoronal']) {
+      if (montagem[chave] !== undefined && typeof montagem[chave] !== 'boolean') falhar();
+    }
     if (montagem.hidrosalpinge !== undefined && !lados.includes(montagem.hidrosalpinge)) falhar();
     if (montagem.especial === 'hidrosalpinge' && !lados.includes(montagem.hidrosalpinge)) falhar();
     // Montagens anteriores à hidrosalpinge não possuem as três novas vistas.
@@ -2182,6 +2208,7 @@
     const ladoHidrosalpinge = document.querySelector('[data-lado-hidrosalpinge]');
     if (ladoHidrosalpinge) ladoHidrosalpinge.value = montagem.hidrosalpinge || 'hidrosalpinge-direita';
     incluirSagital.checked = montagem.especialSagital === true;
+    incluirCoronalAbdominal.checked = montagem.especialCoronal === true;
     document.querySelector(`input[name="vistas-editor"][value="${montagem.escolha}"]`).checked = true;
     aplicarVistasManuais(montagem.escolha); ativarVista(montagem.ativa);
     documento?.restaurar(montagem.documento);
@@ -2191,7 +2218,15 @@
     } finally {restaurandoMontagem=false; atualizarAlcasDiretas(); window.endocartaAtualizarLogoCoronal?.();}
   }
 
-  function duplaTemConteudo(){return ["coronal","sagital"].some(v=>{const mapa=mapasManuais.find(m=>m.dataset.mapaEditor===v);return window.endocartaTamanhoOrgaos?.alterada(v)||window.endocartaAnastomoses.tem(v)||mapa.querySelector(".lesao-editavel")||canetas.get(v)?.tracos.length||documento?.temTexto(v)||fotografarOrgaos(v);});}
+  function paisagemTemConteudo() {
+    return vistasDaPaisagem().some(vista => {
+      const mapa = mapasManuais.find(item => item.dataset.mapaEditor === vista);
+      return ehVistaAbdominal(vista) || vista === vistaFalha ||
+        window.endocartaTamanhoOrgaos?.alterada(vista) || window.endocartaAnastomoses.tem(vista) ||
+        mapa.querySelector(".lesao-editavel") || canetas.get(vista)?.tracos.length ||
+        documento?.temTexto(vista) || fotografarOrgaos(vista);
+    });
+  }
   function vistaTemConteudo() {
     return !(!window.endocartaTamanhoOrgaos?.alterada(vistaAtiva) && !window.endocartaAnastomoses.tem(vistaAtiva) && !camada.querySelector(".lesao-editavel") && !canetas.get(vistaAtiva)?.tracos.length && !documento?.temTexto(vistaAtiva) && !orgaosDaVista(vistaAtiva)?.alterado(vistaAtiva) && !window.endomapaUtero?.alterado(vistaAtiva) && !window.endomapaUteroCoronal?.alterado(vistaAtiva) && !window.endomapaTubas?.alterado(vistaAtiva) && vistaAtiva !== 'parede-abdominal' && vistaAtiva !== vistaFalha);
   }
@@ -2260,7 +2295,7 @@
     if (exportacaoEmAndamento || window.endomapaHistoricoManual?.ocupado()) return;
     if (!conferirIdentificacaoParaExportar()) return;
     estadoMapa.hidden = false;
-    if (!(paisagemAtiva()?duplaTemConteudo():vistaTemConteudo())) {
+    if (!(paisagemAtiva()?paisagemTemConteudo():vistaTemConteudo())) {
       estadoMapa.textContent = `Adicione pelo menos uma lesão, um texto ou um desenho à vista ${nomeDaVista(vistaAtiva)} antes de copiar a montagem.`;
       return;
     }
@@ -2292,7 +2327,7 @@
     const divulgacao = podeExportarDivulgacao && Boolean(exportarDivulgacao?.checked);
     if (!conferirIdentificacaoParaExportar()) return;
     estadoMapa.hidden = false;
-    if (!(paisagemAtiva()?duplaTemConteudo():vistaTemConteudo())) {
+    if (!(paisagemAtiva()?paisagemTemConteudo():vistaTemConteudo())) {
       estadoMapa.textContent = `Adicione pelo menos uma lesão, um texto ou um desenho à vista ${nomeDaVista(vistaDaCaptura)} antes de baixar a montagem.`;
       return;
     }
@@ -2300,7 +2335,7 @@
     estadoMapa.textContent = "Preparando a montagem com os nomes e as medidas…";
     try {
       const imagem = await capturarMapa({ formato: `image/${formato}`, qualidade: 0.95, fundoBranco: formato === 'jpeg', divulgacao, paisagem:paisagemAtiva() });
-      const registro = await baixarArquivoRegistrado({ endereco: imagem, nome: `endocarta-${divulgacao ? "divulgacao" : "manual"}-${paisagemAtiva()?"coronal-sagital-paisagem":vistaDaCaptura}.${formato === 'jpeg' ? 'jpg' : 'png'}`, formato, ferramenta: 'mapa' });
+      const registro = await baixarArquivoRegistrado({ endereco: imagem, nome: `endocarta-${divulgacao ? "divulgacao" : "manual"}-${paisagemAtiva()?vistasDaPaisagem().join("-")+"-paisagem":vistaDaCaptura}.${formato === 'jpeg' ? 'jpg' : 'png'}`, formato, ferramenta: 'mapa' });
       estadoMapa.hidden = false;
       estadoMapa.textContent = divulgacao
         ? `Vista ${nomeDaVista(vistaDaCaptura)} preparada para divulgação, sem logo, marca-d’água e assinatura. Confira o arquivo nos downloads.`
@@ -2372,8 +2407,8 @@
     const divulgacao = podeExportarDivulgacao && Boolean(exportarDivulgacao?.checked);
     const opcaoVistas = document.querySelector('input[name="vistas-editor"]:checked')?.value || vistaAtiva;
     const paisagem = paisagemAtiva();
-    const vistas = paisagem ? ["coronal", "sagital"] : vistasDaEscolha(opcaoVistas);
-    const escolha = paisagem?"coronal-sagital-paisagem":vistas.length === 2 && opcaoVistas === 'especiais' ? `${vistas[0]}-sagital` : resolverVista(opcaoVistas);
+    const vistas = paisagem ? vistasDaPaisagem(opcaoVistas) : vistasDaEscolha(opcaoVistas);
+    const escolha = paisagem ? `${vistas.join('-')}-paisagem` : vistas.length > 1 && opcaoVistas === 'especiais' ? vistas.join('-') : resolverVista(opcaoVistas);
     if (!conferirIdentificacaoParaExportar()) return;
     estadoMapa.hidden = false;
     definirExportacaoEmAndamento(true);
@@ -2393,7 +2428,7 @@
           ? obterFonteDaBase(camadaDaCaptura, true) : null;
         return { vista, segundaPagina, semContatos: semLogo, baseSemLogo, identidadeContatos:window.endocartaIdentidade?.capturar(vista)?.endocarta, rotulosAnastomoses:window.endocartaAnastomoses.capturarRotulos(vista), anastomoses: window.endocartaAnastomoses.capturar(vista), orgaos: fotografarOrgaos(vista, divulgacao), documento: documento?.capturar(true), base, assinatura: divulgacao ? null : fotografarAssinatura(camadaDaCaptura, { semLogo, semAssinatura: segundaPagina }), lesoes: fotografarLesoes(camadaDaCaptura), caneta: fotografarCaneta(camadaDaCaptura) };
       });
-      if (!capturas.some(function (captura) { return captura.anastomoses.length || captura.lesoes.length || captura.orgaos || captura.caneta || captura.documento?.textos[captura.vista]?.some(t => t.texto.trim()); })) {
+      if (!capturas.some(function (captura) { return ehVistaAbdominal(captura.vista) || captura.anastomoses.length || captura.lesoes.length || captura.orgaos || captura.caneta || captura.documento?.textos[captura.vista]?.some(t => t.texto.trim()); })) {
         estadoMapa.textContent = "Adicione pelo menos uma lesão, um texto ou um desenho às vistas selecionadas antes de gerar o PDF.";
         return;
       }
@@ -2406,7 +2441,7 @@
         const finalizar = c => finalizarFolha(c, captura.vista, captura.assinatura, captura.identidadeContatos, captura.semContatos);
         paginas.push({ vista: captura.vista, canvas: documento?.compor(canvas, captura.documento, captura.vista, finalizar, captura.segundaPagina) || finalizar(canvas) });
       }
-      if (paisagem) paginas.splice(0, paginas.length, {canvas: juntarMapas(paginas.map(p=>p.canvas)), paisagem:true});
+      if (paisagem) paginas.splice(0, 2, { canvas: juntarMapas(paginas.slice(0, 2).map(pagina => pagina.canvas)), paisagem: true });
       const arquivo = window.endomapaGerarPdfA4(paginas);
       const endereco = URL.createObjectURL(arquivo);
       let registro;
@@ -2437,10 +2472,74 @@
     return folha;
   }
 
-  document.querySelector("[data-exportar-paisagem]").addEventListener("change",()=>{if(paisagemAtiva()){botaoPdf.textContent="Gerar PDF A4 paisagem";botaoBaixar.textContent="Baixar dois mapas (PNG)";botaoJpeg.textContent="Baixar dois mapas (JPEG)";botaoCopiar.textContent="Copiar dois mapas";}else{botaoPdf.textContent="Gerar PDF A4";botaoBaixar.textContent=`Baixar vista ${nomeDaVista(vistaAtiva)} (PNG)`;botaoJpeg.textContent=`Baixar vista ${nomeDaVista(vistaAtiva)} (JPEG)`;botaoCopiar.textContent="Copiar mapa";}});
-  function paisagemAtiva(){return Boolean(document.querySelector("[data-exportar-paisagem]")?.checked);}
-  function juntarMapas(mapas){const c=document.createElement("canvas");c.height=Math.max(...mapas.map(m=>m.height));c.width=Math.round(c.height*297/210);const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);mapas.forEach((m,i)=>{const escala=Math.min(c.width/2/m.width,c.height/m.height);const w=m.width*escala,h=m.height*escala;ctx.drawImage(m,i*c.width/2+(c.width/2-w)/2,(c.height-h)/2,w,h)});return c;}
-  async function capturarPaisagem(opcoes){const paginas=[];for(const vista of ["coronal","sagital"]){const c=mapasManuais.find(m=>m.dataset.mapaEditor===vista).querySelector("[data-camada-editor]");const lesoes=fotografarLesoes(c),assinatura=opcoes.divulgacao?null:fotografarAssinatura(c),caneta=fotografarCaneta(c),identidadeContatos=window.endocartaIdentidade?.capturar(vista)?.endocarta;let {canvas}=await renderizarMontagem(lesoes,{...opcoes,anastomoses:window.endocartaAnastomoses.capturar(vista),identidadeContatos},false,obterFonteDaBase(c,opcoes.divulgacao),assinatura,caneta,fotografarOrgaos(vista,opcoes.divulgacao));desenharRotulos(canvas.getContext("2d"),canvas,lesoes);desenharRotulos(canvas.getContext("2d"),canvas,window.endocartaAnastomoses.capturarRotulos(vista));if(caneta)canvas.getContext("2d").drawImage(caneta,0,0,canvas.width,canvas.height);canvas=documento?.compor(canvas,documento.capturar(true),vista,x=>finalizarFolha(x,vista,assinatura,identidadeContatos))||canvas;paginas.push(canvas);}return juntarMapas(paginas).toDataURL(opcoes.formato,opcoes.qualidade);}
+  document.querySelector("[data-exportar-paisagem]").addEventListener("change", atualizarBotoesExportacao);
+
+  function paisagemAtiva() {
+    return Boolean(document.querySelector("[data-exportar-paisagem]")?.checked);
+  }
+
+  function atualizarBotoesExportacao() {
+    const escolha = document.querySelector('input[name="vistas-editor"]:checked')?.value || vistaAtiva;
+    const paisagem = paisagemAtiva();
+    const quantidade = (paisagem ? vistasDaPaisagem(escolha) : vistasDaEscolha(escolha)).length;
+    const mapas = quantidade === 3 ? 'tr?s mapas' : 'dois mapas';
+    if (botaoPdf) {
+      const detalhe = quantidade === 1 ? nomeDaVista(resolverVista(escolha)) : `${quantidade} p?ginas`;
+      const rotuloPaisagem = quantidade === 3 ? 'paisagem + mapa abdominal' : 'paisagem';
+      botaoPdf.textContent = paisagem ? `Gerar PDF A4 ${rotuloPaisagem}` : `Gerar PDF A4 (${detalhe})`;
+    }
+    const alvo = paisagem ? mapas : `vista ${nomeDaVista(vistaAtiva)}`;
+    if (botaoBaixar) botaoBaixar.textContent = `Baixar ${alvo} (PNG)`;
+    if (botaoJpeg) botaoJpeg.textContent = `Baixar ${alvo} (JPEG)`;
+    if (botaoCopiar) botaoCopiar.textContent = paisagem ? `Copiar ${mapas}` : 'Copiar mapa';
+  }
+
+  function juntarMapas(mapas) {
+    const canvas = document.createElement("canvas");
+    canvas.height = Math.max(...mapas.map(mapa => mapa.height));
+    const larguraDoEspaco = Math.round(canvas.height * 297 / 210) / 2;
+    canvas.width = Math.round(larguraDoEspaco * mapas.length);
+    const contexto = canvas.getContext("2d");
+    contexto.fillStyle = "#fff";
+    contexto.fillRect(0, 0, canvas.width, canvas.height);
+    mapas.forEach((mapa, indice) => {
+      const escala = Math.min(larguraDoEspaco / mapa.width, canvas.height / mapa.height);
+      const largura = mapa.width * escala;
+      const altura = mapa.height * escala;
+      contexto.drawImage(mapa, indice * larguraDoEspaco + (larguraDoEspaco - largura) / 2,
+        (canvas.height - altura) / 2, largura, altura);
+    });
+    return canvas;
+  }
+
+  async function capturarPaisagem(opcoes) {
+    const dadosDocumento = documento?.capturar(true);
+    const paginas = [];
+    for (const vista of vistasDaPaisagem()) {
+      const mapa = mapasManuais.find(m => m.dataset.mapaEditor === vista);
+      const camadaDaCaptura = mapa.querySelector("[data-camada-editor]");
+      const lesoes = fotografarLesoes(camadaDaCaptura);
+      const assinatura = opcoes.divulgacao ? null : fotografarAssinatura(camadaDaCaptura);
+      const caneta = fotografarCaneta(camadaDaCaptura);
+      const identidadeContatos = window.endocartaIdentidade?.capturar(vista)?.endocarta;
+      const opcoesDaVista = {
+        ...opcoes,
+        anastomoses: window.endocartaAnastomoses.capturar(vista),
+        identidadeContatos,
+        folhaAbdome: window.endocartaFolhaAbdome.aceita(vista)
+      };
+      const { canvas } = await renderizarMontagem(lesoes, opcoesDaVista, false,
+        obterFonteDaBase(camadaDaCaptura, opcoes.divulgacao), assinatura, caneta,
+        fotografarOrgaos(vista, opcoes.divulgacao));
+      const contexto = canvas.getContext("2d");
+      desenharRotulos(contexto, canvas, lesoes);
+      desenharRotulos(contexto, canvas, window.endocartaAnastomoses.capturarRotulos(vista));
+      if (caneta) contexto.drawImage(caneta, 0, 0, canvas.width, canvas.height);
+      const finalizar = folha => finalizarFolha(folha, vista, assinatura, identidadeContatos);
+      paginas.push(documento?.compor(canvas, dadosDocumento, vista, finalizar) || finalizar(canvas));
+    }
+    return juntarMapas(paginas).toDataURL(opcoes.formato, opcoes.qualidade);
+  }
   async function capturarMapa(opcoes = {}) {
     await window.endocartaVisualizacaoUtero?.aguardar();
     opcoes = { ...opcoes, divulgacao: podeExportarDivulgacao && Boolean(opcoes.divulgacao) };
