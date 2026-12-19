@@ -31,7 +31,11 @@
   const uteroOriginal = document.createElement('canvas');
   uteroOriginal.width = tela.width;
   uteroOriginal.height = tela.height;
+  const uteroMovel = document.createElement('canvas');
+  uteroMovel.width = tela.width;
+  uteroMovel.height = tela.height;
   let quadro = 0;
+  let imagemFalha, ultimoTamanho;
 
   // Coordenadas da fotografia original da prévia, já registrada sobre a base.
   const recorte = {x:550, y:355, w:408, h:440};
@@ -731,9 +735,13 @@
     if (!referencia) return;
     ctx.clearRect(0,0,tela.width,tela.height);
     ctx.drawImage(uteroOriginal,0,0);
-    const imagem=construirComposicao(estado.comprimento);
-    corrigirApenasSombra(imagem,estado.comprimento);
-    ctx.putImageData(imagem,area.x,area.y);
+    if (ultimoTamanho !== estado.comprimento) {
+      imagemFalha = construirComposicao(estado.comprimento);
+      corrigirApenasSombra(imagemFalha,estado.comprimento);
+      ultimoTamanho = estado.comprimento;
+    }
+    ctx.putImageData(imagemFalha,area.x,area.y);
+    if (utero?.estado().angulo) ctx.drawImage(uteroMovel,0,0);
   }
 
   function atualizarControles() {
@@ -775,6 +783,10 @@
     img.src=src;
     return img.decode().then(()=>img);
   }
+  const utero = window.endocartaInstalarMovimentoSagital?.(id,uteroMovel,window.endomapaCriarUtero,()=>{
+    if(quadro)cancelAnimationFrame(quadro);
+    desenhar();
+  });
   const pronto=Promise.all([
     carregar('assets/mapa-base-sagital-novo-visitante-suave.png'),
     carregar('assets/mapas-especiais/falha-peritoneal-retocada.png'),
@@ -798,7 +810,7 @@
   });
 
   window.endocartaFalhaPeritoneal={
-    id,pronto,estado:()=>({...estado}),validar,restaurar,
+    id,pronto,utero,estado:()=>({...estado}),validar,restaurar,
     fotografar(vista) {
       if(vista!==id)return null;
       if(!referencia)throw Error('Aguarde o carregamento da falha peritoneal.');

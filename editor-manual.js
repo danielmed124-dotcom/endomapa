@@ -7,6 +7,8 @@
   const mensagem = document.querySelector("[data-mensagem-editor]");
   const giro = document.querySelector("[data-controle-giro]");
   const tamanho = document.querySelector("[data-controle-tamanho]");
+  const transparenciaLesao = document.querySelector('[data-controle-transparencia-lesao]');
+  const valorTransparenciaLesao = document.querySelector('[data-valor-transparencia-lesao]');
   const eixoX = document.querySelector("[data-controle-eixo-x]");
   const eixoY = document.querySelector("[data-controle-eixo-y]");
   const nomeNoMapa = document.querySelector("[data-controle-nome-lesao]");
@@ -211,7 +213,7 @@
       definirCaneta(null);
       if (ligar) {
         window.endomapaTubas?.desativar(); orgaosDaVista(vistaAtiva)?.desativar();
-        window.endomapaUtero?.desativar(); window.endomapaUteroCoronal?.desativar();
+        window.endomapaUtero?.desativar(); window.endocartaFalhaPeritoneal?.utero?.desativar(); window.endomapaUteroCoronal?.desativar();
         controles.hidden = true; definirBorracha(estado);
       }
     });
@@ -542,7 +544,7 @@
     definirBorracha(null);
     if (estado) window.endomapaTubas?.desativar();
     if (estado) orgaosDaVista(vistaAtiva)?.desativar();
-    if (estado) window.endomapaUtero?.desativar();
+    if (estado) { window.endomapaUtero?.desativar(); window.endocartaFalhaPeritoneal?.utero?.desativar(); }
     if (estado) window.endomapaUteroCoronal?.desativar();
     if (canetaAtiva) {finalizarTraco(canetaAtiva);canetaAtiva.encerrarEdicao?.();}
     canetaAtiva = estado;
@@ -691,8 +693,16 @@
     dados.giro = String((Math.atan2(ny, nx) * 180 / Math.PI + 270) % 360 - 180);
   }
 
+  function ehLesaoOvariana(nome) { return /^(Folículo|Cisto|Endometrioma|Corpo Lúteo|Cisto hemorrágico|Teratoma)$/.test(nome); }
+
+  function transparenciaDaLesao(dados) {
+    return dados.transparencia === undefined ? (ehLesaoOvariana(dados.nome) ? 35 : 0) : Number(dados.transparencia);
+  }
+
+  function opacidadeLesao(dados) { return (100 - transparenciaDaLesao(dados)) / 100; }
+
   document.querySelectorAll("[data-modelo]").forEach(function (botao) {
-    const ovariano = /^(Folículo|Cisto|Endometrioma|Corpo Lúteo|Cisto hemorrágico|Teratoma)$/.test(botao.dataset.nome);
+    const ovariano = ehLesaoOvariana(botao.dataset.nome);
     const bilateral = ovariano || ['Ligamento uterossacro','Ligamento redondo'].includes(botao.dataset.nome);
     const superficial = botao.dataset.nome === nomeSuperficial;
     let lado, quantidade;
@@ -793,7 +803,7 @@
 
     if (vistaAtiva === 'parede-abdominal') return null;
     const sagital = ehVistaSagital(vistaAtiva);
-    const ovariano = /^(Folículo|Cisto|Endometrioma|Corpo Lúteo|Cisto hemorrágico|Teratoma)$/.test(nome);
+    const ovariano = ehLesaoOvariana(nome);
     const cavidade = /^(Pólipo|DIU|Leiomioma 4\b|Leiomioma endocavitário)/.test(nome);
     let ponto;
     if (ovariano) {
@@ -856,6 +866,16 @@
   }
   giro.addEventListener("input", aplicarControles);
   tamanho.addEventListener("input", aplicarControles);
+  transparenciaLesao?.addEventListener('input', () => {
+    if (window.endomapaParede?.geometriaEmEdicao()) {
+      window.endomapaParede.aplicarGeometria({transparencia:Number(transparenciaLesao.value)});
+    } else {
+      if (!selecionada) return;
+      selecionada.dataset.transparencia = transparenciaLesao.value;
+      atualizarVisual(selecionada);
+    }
+    valorTransparenciaLesao.textContent = transparenciaLesao.value + '%';
+  });
   eixoX.addEventListener("input", aplicarControles);
   eixoY.addEventListener("input", aplicarControles);
   document.querySelector("[data-editar-legenda-completa]").addEventListener("click",()=>{if(selecionada)editarLegenda(selecionada)});
@@ -1221,6 +1241,10 @@
     const caixa = alvo instanceof Element && alvo.closest('.documento-texto');
     const texto = caixa && documento?.textoDoBotao(caixa);
     if (window.endomapaEditorManual.ocupado() || window.endomapaHistoricoManual?.ocupado()) return;
+    if (tecla === 'delete' && !comando && window.endocartaManto?.excluirSelecionado(vistaAtiva)) {
+      evento.preventDefault();
+      return;
+    }
     if (comando && (tecla === 'z' || (!evento.shiftKey && tecla === 'y'))) {
       evento.preventDefault();
       if (!evento.repeat) navegarEdicao(tecla === 'y' || evento.shiftKey);
@@ -1276,7 +1300,7 @@
   function adicionarLesao(src, nome, proporcao = "1.8", semRecorte = "false", tamanhoInicial = "100", giroInicial = "0", tamanhoMinimo = "40", dadosCopiados = null) {
     window.endomapaTubas?.desativar();
     orgaosDaVista(vistaAtiva)?.desativar();
-    window.endomapaUtero?.desativar();
+    window.endomapaUtero?.desativar(); window.endocartaFalhaPeritoneal?.utero?.desativar();
     window.endomapaUteroCoronal?.desativar();
     definirCaneta(null);
     const lesao = document.createElement("button");
@@ -1377,7 +1401,10 @@
     const botao = document.querySelector('[data-trazer-lesao-frente]');
     if (botao) botao.textContent = selecionada?.dataset.ordemCamada === 'frente' ? 'Enviar para trás' : 'Trazer para a frente';
   }
+  function limiteTamanhoLesao(nome) { return nome === 'Endometrioma' ? 500 : 250; }
+
   function selecionar(lesao) {
+    window.endocartaManto?.fechar();
     window.endocartaIdentidade?.desselecionar();
     document.querySelector('[data-remover-lesao]').textContent = lesao.dataset.nome === 'Ceco, apêndice e íleo terminal' ? 'Excluir estrutura' : 'Excluir esta lesão';
 
@@ -1396,9 +1423,14 @@
     atualizarBotaoOrdem();
     controles.hidden = false;
     giro.value = lesao.dataset.giro;
+    tamanho.max = String(limiteTamanhoLesao(lesao.dataset.nome));
     tamanho.min = lesao.dataset.tamanhoMinimo || "40";
     tamanho.step = superficial || /diu-(cobre|hormonal)-sagital-/.test(lesao.querySelector('img')?.getAttribute('src') || '') ? '1' : '5';
     tamanho.value = lesao.dataset.tamanho;
+    if (transparenciaLesao) {
+      transparenciaLesao.value = String(transparenciaDaLesao(lesao.dataset));
+      valorTransparenciaLesao.textContent = transparenciaLesao.value + '%';
+    }
     const painelIntestinal=document.querySelector('[data-medidas-intestinais]');
     painelIntestinal.hidden=!ehIntestinal(lesao);
     document.querySelectorAll('[data-intestinal]').forEach(campo=>{campo.value=ehIntestinal(lesao)?lesao.dataset[campo.dataset.intestinal]||'':'';});
@@ -1616,7 +1648,7 @@
   function alterarTamanho(passo) {
     if (!selecionada&&!window.endomapaParede?.geometriaEmEdicao()) return;
     if (Number(tamanho.min) < 40) passo = Math.sign(passo) * Number(tamanho.step);
-    tamanho.value = String(limitar(Number(tamanho.value) + passo, Number(tamanho.min), 250));
+    tamanho.value = String(limitar(Number(tamanho.value) + passo, Number(tamanho.min), Number(tamanho.max)));
     aplicarControles();
   }
 
@@ -1815,6 +1847,7 @@
   }
 
   function atualizarVisual(lesao) {
+    lesao.querySelector('img').style.opacity = String(opacidadeLesao(lesao.dataset));
     lesao.classList.toggle("lesao-editavel--superficial", lesao.dataset.nome === nomeSuperficial);
     lesao.style.left = `${lesao.dataset.x}%`;
     lesao.style.top = `${lesao.dataset.y}%`;
@@ -1881,7 +1914,7 @@
     if (vistaAtiva === 'coronal') window.endomapaUteroCoronal?.restaurar();
     if (vistaAtiva === 'parede-abdominal') window.endomapaParede?.restaurar();
     orgaosDaVista(vistaAtiva)?.restaurar();
-    if (vistaAtiva === 'sagital') window.endomapaUtero?.restaurar();
+    if (ehVistaSagital(vistaAtiva)) uteroDaVista(vistaAtiva)?.restaurar();
     if (vistaAtiva === vistaFalha) window.endocartaFalhaPeritoneal.restaurar();
     window.endomapaTubas?.restaurar(vistaAtiva);
     const caneta = canetas.get(vistaAtiva);
@@ -1890,7 +1923,8 @@
       finalizarTraco(caneta); caneta.tracos.length = 0; redesenharCaneta(caneta); caneta.atualizar();
     }
     documento?.limpar(vistaAtiva);
-    camada.replaceChildren();
+    window.endocartaManto?.restaurar(vistaAtiva);
+    for (const item of [...camada.children]) if (!item.hasAttribute('data-manto-serosa')) item.remove();
     window.endocartaAtualizarLogoCoronal?.();
     selecionada = null;
     atualizarAlcasDiretas();
@@ -1922,10 +1956,28 @@
     if(p){lesao.dataset.uteroX=String(p.x);lesao.dataset.uteroY=String(p.y)}
     else {delete lesao.dataset.uteroX;delete lesao.dataset.uteroY;}
   }
-  function uteroDaVista(vista) { return vista==='coronal'?window.endomapaUteroCoronal:vista==='sagital'?window.endomapaUtero:null; }
+  function uteroDaVista(vista) { return vista==='coronal'?window.endomapaUteroCoronal:vista==='sagital'?window.endomapaUtero:vista===vistaFalha?window.endocartaFalhaPeritoneal?.utero:null; }
   function orgaosDaVista(vista) { return window.endomapaOrgaos?.paraVista?.(vista)||(vista==='coronal'?window.endomapaOrgaos:null); }
   function fotografarOrgaos(vista, divulgacao = false) { return window.endocartaTamanhoOrgaos?.fotografar(vista, divulgacao === true)||window.endocartaFalhaPeritoneal.fotografar(vista)||window.endomapaParede?.fotografar(vista)||window.endomapaUteroCoronal?.fotografar(vista)||window.endomapaTubas?.fotografar(vista)||window.endomapaUtero?.fotografar(vista)||orgaosDaVista(vista)?.fotografar(vista); }
   window.addEventListener('endomapa:movimentar-parede',()=>{ativarVista('parede-abdominal');definirCaneta(null);controles.hidden=true;});
+  document.querySelector('[data-inserir-lesao-uterina]')?.addEventListener('click', () => {
+    if (!window.endocartaManto?.inserir(vistaAtiva)) mostrar('Escolha a vista coronal ou sagital e aguarde o carregamento do mapa.');
+  });
+  window.addEventListener('endocarta:antes-editar-lesao-uterina', registrarPasso);
+  window.addEventListener('endocarta:manto-alterado', () => atualizarBotoesExportacao());
+  window.addEventListener('endocarta:editar-manto',evento=>{
+    window.endocartaManto.fechar();
+    ativarVista(evento.detail);
+    definirCaneta(null);
+    selecionada?.classList.remove('lesao-editavel--selecionada');
+    selecionada = null;
+    controles.hidden=true;
+    atualizarAlcasDiretas();
+    window.endomapaTubas?.desativar();
+    uteroDaVista(evento.detail)?.desativar();
+    orgaosDaVista(evento.detail)?.desativar();
+    mostrar('Arraste I e T para ajustar o início e o término do segmento selecionado.');
+  });
   window.addEventListener('endomapa:alterar-tubas',()=>{definirCaneta(null);controles.hidden=true;});
   window.addEventListener('endomapa:movimentar-utero',evento=>{
     const vista=evento.detail?.vista||'sagital';
@@ -1979,6 +2031,7 @@
         imagemRecortadaPeloUtero: ehAdenomioseSagital(lesao) ? lesao.querySelector('canvas') : null,
         estiloRotulo: fotografarEstiloRotulo(lesao, camadaDaCaptura) };
     });
+    fotos.mantoSerosa = window.endocartaManto?.fotografar(camadaDaCaptura.dataset.camadaEditor);
     fotos.vistaMioma=camadaDaCaptura.dataset.camadaEditor;
     fotos.configMioma=window.endocartaMiomaSubmucoso?.configurarVista(fotos.vistaMioma);
     // Cópias também podem ser inseridas no final do DOM; a captura segue a camada visual.
@@ -2021,6 +2074,7 @@
         ovarios: orgaosDaVista(vista)?.estado(),
         ureteres: orgaosDaVista(vista)?.ureteres(),
         trajetoUreteres: orgaosDaVista(vista)?.trajetoUreteres(),
+        mantoSerosa: window.endocartaManto?.estado(vista),
         utero: uteroDaVista(vista)?.estado(),
         tubas: window.endomapaTubas?.estado(vista),
         parede: vista === 'parede-abdominal' ? window.endomapaParede?.estado() : undefined,
@@ -2096,11 +2150,15 @@
       orgaosDaVista(id)?.validar(vista?.ovarios);
       orgaosDaVista(id)?.validarTrajeto(vista?.trajetoUreteres);
       if (orgaosDaVista(id) && vista?.ureteres !== undefined && typeof vista.ureteres !== 'boolean') falhar();
+      window.endocartaManto?.validar(id,vista?.mantoSerosa);
       uteroDaVista(id)?.validar(vista?.utero);
       window.endomapaTubas?.validar(id,vista?.tubas);
       if (!vista || !Array.isArray(vista.lesoes) || vista.lesoes.length > 500 || !Array.isArray(vista.tracos) || vista.tracos.length > 2000) falhar();
       vista.lesoes.forEach(l => {
         if (!l.dados || !modelos.has(chaveModelo(l.src, l.dados.nome))) falhar();
+        const transparencia = l.dados.transparencia;
+        if (transparencia !== undefined && (typeof transparencia !== 'string' ||
+            !/^(?:100|[1-9]?[0-9])$/.test(transparencia))) falhar();
         if (l.dados.apagamentos !== undefined) {
           let pontos; try { pontos = JSON.parse(l.dados.apagamentos); } catch { falhar(); }
           if (!Array.isArray(pontos) || pontos.length > 100000 || pontos.some(p => !Array.isArray(p) || p.length !== 4 || p.some(n => !Number.isFinite(n) || Math.abs(n) > 10000) || p[2] <= 0 || p[3] <= 0)) falhar();
@@ -2119,12 +2177,12 @@
         if(l.dados.paredePar!==undefined&&(id!=='parede-abdominal'||!/^assets\/lesoes\/endometrioma-parede-v[23]\.png$/.test(l.src)||typeof l.dados.paredePar!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(l.dados.paredePar)))falhar();
         if (l.dados.orgao !== undefined && !['','esquerdo','direito'].includes(l.dados.orgao)) falhar();
         if (l.dados.uteroX !== undefined || l.dados.uteroY !== undefined) {
-          if(!['sagital','coronal'].includes(id)||!Number.isFinite(Number(l.dados.uteroX))||!Number.isFinite(Number(l.dados.uteroY))||Number(l.dados.uteroX)<0||Number(l.dados.uteroX)>1087||Number(l.dados.uteroY)<0||Number(l.dados.uteroY)>1447) falhar();
+          if(!uteroDaVista(id)||!Number.isFinite(Number(l.dados.uteroX))||!Number.isFinite(Number(l.dados.uteroY))||Number(l.dados.uteroX)<0||Number(l.dados.uteroX)>1087||Number(l.dados.uteroY)<0||Number(l.dados.uteroY)>1447) falhar();
         }
         const istmocele=l.src==='assets/lesoes/istmocele-v9.png';
         if(istmocele&&!ehVistaSagital(id))falhar();
         for(const c of ['medida4','medida5'])if(l.dados[c]!==undefined&&(typeof l.dados[c]!=='string'||l.dados[c].length>40))falhar();
-        for (const [campo,min,max] of [['x',0,100],['y',0,100],['medidaX',0,100],['medidaY',0,100],['tamanho',5,250],['giro',-180,180],['eixoX',istmocele?5:10,istmocele?400:300],['eixoY',istmocele?5:10,istmocele?400:300]]) {
+        for (const [campo,min,max] of [['x',0,100],['y',0,100],['medidaX',0,100],['medidaY',0,100],['tamanho',5,limiteTamanhoLesao(l.dados.nome)],['giro',-180,180],['eixoX',istmocele?5:10,istmocele?400:300],['eixoY',istmocele?5:10,istmocele?400:300]]) {
           if (!Number.isFinite(Number(l.dados[campo])) || Number(l.dados[campo]) < min || Number(l.dados[campo]) > max) falhar();
         }
         for (const campo of ['nomeNoMapa','medida1','medida2','medida3']) if (typeof l.dados[campo] !== 'string' || l.dados[campo].length > 1000) falhar();
@@ -2158,6 +2216,7 @@
     window.endomapaUtero?.restaurar(vistas.sagital.utero);
     window.endomapaUteroCoronal?.restaurar(vistas.coronal.utero);
     window.endomapaParede?.restaurar(vistas['parede-abdominal'].parede);
+    uteroDaVista(vistaFalha)?.restaurar(vistas[vistaFalha].utero);
     window.endocartaFalhaPeritoneal.restaurar(vistas[vistaFalha].falhaPeritoneal);
     window.endomapaTubas?.restaurarTodas(vistas).catch(erro=>mostrar(erro.message));
     if (opcaoEscalaCinza) opcaoEscalaCinza.checked = montagem.escalaCinza === true;
@@ -2172,7 +2231,9 @@
     }
     selecionada = null; selecoesPorVista.clear();
     mapasManuais.forEach(mapa => {
-      mapa.querySelector('[data-camada-editor]').replaceChildren();
+      const camadaMapa = mapa.querySelector('[data-camada-editor]');
+      for (const item of [...camadaMapa.children]) if (!item.hasAttribute('data-manto-serosa')) item.remove();
+      window.endocartaManto?.restaurar(mapa.dataset.mapaEditor,vistas[mapa.dataset.mapaEditor].mantoSerosa);
       const c = canetas.get(mapa.dataset.mapaEditor); c.limparBorracha(); c.tracos = []; c.atualizar(); redesenharCaneta(c);
     });
     ids.forEach(id => {
@@ -2181,6 +2242,7 @@
         const modelo = modelos.get(chaveModelo(l.src, l.dados.nome));
         const dados = {};
         if (l.dados.apagamentos !== undefined) dados.apagamentos = l.dados.apagamentos;
+        if (l.dados.transparencia !== undefined) dados.transparencia = l.dados.transparencia;
         if(l.dados.paredePar!==undefined)dados.paredePar=l.dados.paredePar;
         if (['frente','tras'].includes(l.dados.ordemCamada)) dados.ordemCamada = l.dados.ordemCamada;
         if (l.dados.orgao !== undefined) dados.orgao = l.dados.orgao;
@@ -2223,12 +2285,12 @@
       const mapa = mapasManuais.find(item => item.dataset.mapaEditor === vista);
       return ehVistaAbdominal(vista) || vista === vistaFalha ||
         window.endocartaTamanhoOrgaos?.alterada(vista) || window.endocartaAnastomoses.tem(vista) ||
-        mapa.querySelector(".lesao-editavel") || canetas.get(vista)?.tracos.length ||
+        mapa.querySelector(".lesao-editavel") || window.endocartaManto?.estado(vista) || canetas.get(vista)?.tracos.length ||
         documento?.temTexto(vista) || fotografarOrgaos(vista);
     });
   }
   function vistaTemConteudo() {
-    return !(!window.endocartaTamanhoOrgaos?.alterada(vistaAtiva) && !window.endocartaAnastomoses.tem(vistaAtiva) && !camada.querySelector(".lesao-editavel") && !canetas.get(vistaAtiva)?.tracos.length && !documento?.temTexto(vistaAtiva) && !orgaosDaVista(vistaAtiva)?.alterado(vistaAtiva) && !window.endomapaUtero?.alterado(vistaAtiva) && !window.endomapaUteroCoronal?.alterado(vistaAtiva) && !window.endomapaTubas?.alterado(vistaAtiva) && vistaAtiva !== 'parede-abdominal' && vistaAtiva !== vistaFalha);
+    return !(!window.endocartaManto?.estado(vistaAtiva) && !window.endocartaTamanhoOrgaos?.alterada(vistaAtiva) && !window.endocartaAnastomoses.tem(vistaAtiva) && !camada.querySelector(".lesao-editavel") && !canetas.get(vistaAtiva)?.tracos.length && !documento?.temTexto(vistaAtiva) && !orgaosDaVista(vistaAtiva)?.alterado(vistaAtiva) && !window.endomapaUtero?.alterado(vistaAtiva) && !window.endomapaUteroCoronal?.alterado(vistaAtiva) && !window.endomapaTubas?.alterado(vistaAtiva) && vistaAtiva !== 'parede-abdominal' && vistaAtiva !== vistaFalha);
   }
 
   function conferirIdentificacaoParaExportar() {
@@ -2428,7 +2490,7 @@
           ? obterFonteDaBase(camadaDaCaptura, true) : null;
         return { vista, segundaPagina, semContatos: semLogo, baseSemLogo, identidadeContatos:window.endocartaIdentidade?.capturar(vista)?.endocarta, rotulosAnastomoses:window.endocartaAnastomoses.capturarRotulos(vista), anastomoses: window.endocartaAnastomoses.capturar(vista), orgaos: fotografarOrgaos(vista, divulgacao), documento: documento?.capturar(true), base, assinatura: divulgacao ? null : fotografarAssinatura(camadaDaCaptura, { semLogo, semAssinatura: segundaPagina }), lesoes: fotografarLesoes(camadaDaCaptura), caneta: fotografarCaneta(camadaDaCaptura) };
       });
-      if (!capturas.some(function (captura) { return ehVistaAbdominal(captura.vista) || captura.anastomoses.length || captura.lesoes.length || captura.orgaos || captura.caneta || captura.documento?.textos[captura.vista]?.some(t => t.texto.trim()); })) {
+      if (!capturas.some(function (captura) { return ehVistaAbdominal(captura.vista) || captura.anastomoses.length || captura.lesoes.length || captura.lesoes.mantoSerosa || captura.orgaos || captura.caneta || captura.documento?.textos[captura.vista]?.some(t => t.texto.trim()); })) {
         estadoMapa.textContent = "Adicione pelo menos uma lesão, um texto ou um desenho às vistas selecionadas antes de gerar o PDF.";
         return;
       }
@@ -2725,6 +2787,7 @@
       }
     }
     desenharFrente();
+    if (lesoes.mantoSerosa && !opcoes.semLesoes) contexto.drawImage(lesoes.mantoSerosa,0,0,canvas.width,canvas.height);
     return { canvas, mascaras, caneta };
   }
 
@@ -2761,6 +2824,7 @@
     }
     const { x, y, largura, altura, giro } = geometria;
     contexto.save();
+    contexto.globalAlpha *= opacidadeLesao(lesao.dataset);
     contexto.translate(x, y);
     contexto.rotate(giro);
     if (lesao.dataset.semRecorte !== "true") {

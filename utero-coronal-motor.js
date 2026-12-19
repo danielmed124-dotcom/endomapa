@@ -33,7 +33,10 @@ window.endomapaCriarUteroCoronal=async function(canvas,fonteBase){
  tp.globalCompositeOperation='destination-out';tp.drawImage(mascaraBorda,0,0);tp.globalCompositeOperation='source-over';tp.drawImage(bordaCorrigida,0,0);
  const suave=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
  // O contorno termina antes das inserções uterossacras e do colo inferior.
- const contorno=new Path2D('M 401 453 C 442 438 469 391 548 390 C 614 388 653 432 699 452 C 691 472 684 507 674 536 C 658 581 635 608 624 641 C 614 666 614 688 624 704 C 599 692 574 687 550 688 C 526 687 505 693 484 704 C 496 682 491 660 481 638 C 468 609 446 580 432 548 C 417 514 411 484 401 453 Z');
+ const caminhoCorpo='M 401 453 C 442 438 469 391 548 390 C 614 388 653 432 699 452 C 691 472 684 507 674 536 C 658 581 635 608 624 641 C 614 666 614 688 624 704 C 599 692 574 687 550 688 C 526 687 505 693 484 704 C 496 682 491 660 481 638 C 468 609 446 580 432 548 C 417 514 411 484 401 453 Z';
+ const contorno=new Path2D(caminhoCorpo);
+ const [trajetoFundo, resto] = caminhoCorpo.split(' C 599 692');
+ const caminhoSerosa = 'M 484 704 C' + resto.split('484 704 C')[1].replace(/ Z$/, '') + trajetoFundo.slice('M 401 453'.length);
  const mascara=novo(),m=mascara.getContext('2d');m.filter='blur(0.7px)';m.fill(contorno);
  const utero=novo(),u=utero.getContext('2d');u.drawImage(base,0,0);u.globalCompositeOperation='destination-in';u.drawImage(mascara,0,0);
  // A limpeza é independente do recorte: inclui a sombra externa antiga.
@@ -172,5 +175,5 @@ window.endomapaCriarUteroCoronal=async function(canvas,fonteBase){
   if(reutilizar)ctx.drawImage(cacheComposicao.frente,0,0);
  }
  definir(0);
- return {ajustarAngulo:a=>{angulo=a},fotografarFrente:()=>deformar((x,y)=>transformar(x,y)),definir,transformar,transformarAnexo,ligar,apoio,estado:()=>({angulo}),base,mascara,juncoes:()=>tubas.map(t=>({lado:t.lado,utero:transformar(t.raiz.x,t.raiz.y),tuba:transformarTuba(t,t.raiz.x,t.raiz.y),fim:transformarTuba(t,t.ponta.x,t.ponta.y),fimOriginal:t.ponta}))};
+ return {caminhoSerosa,ajustarAngulo:a=>{angulo=a},fotografarFrente:()=>deformar((x,y)=>transformar(x,y)),definir,transformar,transformarAnexo,ligar,apoio,estado:()=>({angulo}),base,mascara,juncoes:()=>tubas.map(t=>({lado:t.lado,utero:transformar(t.raiz.x,t.raiz.y),tuba:transformarTuba(t,t.raiz.x,t.raiz.y),fim:transformarTuba(t,t.ponta.x,t.ponta.y),fimOriginal:t.ponta}))};
 };

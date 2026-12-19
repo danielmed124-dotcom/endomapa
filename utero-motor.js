@@ -8,6 +8,9 @@ window.endomapaCriarUtero=async function(canvas){
  // o corpo na mesma camada. Não redesenha a linha nem a deixa fixa no fundo.
  const caminhoCorpo='M 446 540 C 436 529 429 516 427 502 C 425 487 427 474 431 465 C 442 433 475 412 512 410 C 557 408 614 431 656 470 C 675 489 686 509 696 520 C 710 542 727 569 741 598 C 753 628 754 658 743 682 C 735 700 719 701 705 687 C 691 673 680 676 668 689 C 655 703 636 706 621 702 C 609 687 598 672 589 653 C 580 631 563 610 543 596 C 529 586 511 577 497 571 C 476 561 458 553 446 540 Z';
  const contorno=new Path2D(caminhoCorpo);
+ const [dorso, frente] = caminhoCorpo.split(' C 735 700');
+ const caminhoSerosa = 'M 621 702 C' + frente.split('621 702 C')[1].replace(/ Z$/, '') +
+  dorso.slice('M 446 540'.length) + ' C 738 693 734 698 728 699';
  // A faixa inclui a linha clara que delimita a cavidade no desenho original.
  const caminhoCavidade='M 501 492 C 511 478 547 493 580 510 C 626 534 656 565 667 612 C 674 643 676 668 684 685 L 670 704 L 639 704 C 658 687 657 653 651 624 C 641 573 607 550 565 529 C 537 514 498 510 501 492 Z';
  const cavidade=new Path2D(caminhoCavidade);
@@ -278,7 +281,7 @@ window.endomapaCriarUtero=async function(canvas){
   }
   return Math.hypot(transformar(p.x,p.y,a).x-x,transformar(p.x,p.y,a).y-y)<.1?p:null;
  }
- return {fotografarFrente(){const c=novo(),g=c.getContext('2d');g.beginPath();pontosBorda.forEach((p,i)=>{const q=transformar(p.x,p.y);if(i)g.lineTo(q.x,q.y);else g.moveTo(q.x,q.y)});g.closePath();g.clip();g.drawImage(canvas,0,0);return c;},estado:()=>({angulo}),limites:()=>({min:limiteAnterior,max:limitePosterior}),localizar,origem,transformar,transformarTrompa,desenharLesaoNoCorpo,
+ return {caminhoSerosa,fotografarFrente(){const c=novo(),g=c.getContext('2d');g.beginPath();pontosBorda.forEach((p,i)=>{const q=transformar(p.x,p.y);if(i)g.lineTo(q.x,q.y);else g.moveTo(q.x,q.y)});g.closePath();g.clip();g.drawImage(canvas,0,0);return c;},estado:()=>({angulo}),limites:()=>({min:limiteAnterior,max:limitePosterior}),localizar,origem,transformar,transformarTrompa,desenharLesaoNoCorpo,
   conferirContinuacao(){return{limite:limiteContinuacao(),total:comprimentoContinuacao,inicio:trajetoContinuacao.getPointAtLength(0),ponto:s=>trajetoContinuacao.getPointAtLength(s)}},
   conferirTrompa(a=angulo){prepararTrajetoTrompa(a);return{original:comprimentoTrompa,atual:comprimento(destinosTrompa),inicio:destinosTrompa[0],fim:destinosTrompa.at(-1),ancora:transformar(encaixeTrompa.x,encaixeTrompa.y,a),fimOriginal:pontosTrompa.at(-1),secoes:faixaTrompa.secoes((x,y)=>transformarTrompa(x,y,a))}},
   mover(a){if(!Number.isFinite(a))return;angulo=Math.max(limiteAnterior,Math.min(limitePosterior,a));desenhar()},

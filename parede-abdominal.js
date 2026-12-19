@@ -63,7 +63,7 @@
     }});return linhas;
   }
   let editandoAxial=false;
-  const geometriaAxial=a=>({giro:a.giro??0,tamanho:a.tamanho??100,eixoX:a.eixoX??100,eixoY:a.eixoY??100});
+  const geometriaAxial=a=>({giro:a.giro??0,tamanho:a.tamanho??100,eixoX:a.eixoX??100,eixoY:a.eixoY??100,transparencia:a.transparencia??0});
   function geometriaEmEdicao(){return editandoAxial&&axial().visivel?geometriaAxial(axial()):null;}
   function aplicarGeometria(valores){
     if(!geometriaEmEdicao())return;
@@ -75,6 +75,11 @@
     if(editandoAxial){
       painelAjustar.hidden=false;distancias.hidden=false;painelAjustar.querySelector('[data-nome-lesao]').textContent='Endometrioma de parede · corte axial';
       const g=geometriaAxial(axial());
+      const transparencia=painelAjustar.querySelector('[data-controle-transparencia-lesao]');
+      if(transparencia){
+        transparencia.value=g.transparencia;
+        painelAjustar.querySelector('[data-valor-transparencia-lesao]').textContent=g.transparencia+'%';
+      }
       for(const [campo,seletor,saida,sufixo]of [['giro','giro','giro','°'],['tamanho','tamanho','tamanho','%'],['eixoX','eixo-x','eixo-x','%'],['eixoY','eixo-y','eixo-y','%']]){
         const input=painelAjustar.querySelector('[data-controle-'+seletor+']');if(campo==='tamanho')input.min='5';input.value=g[campo];painelAjustar.querySelector('[data-valor-'+saida+']').textContent=g[campo]+sufixo;
       }
@@ -170,7 +175,7 @@
     if(!estado.lupa)return;
     const r=w*.18,x=estado.janela.x*w/100+r,y=estado.janela.y*h/100+r,iw=2*r;
     c.save();c.beginPath();c.arc(x,y,Math.max(0,r-1.5*escala),0,Math.PI*2);c.clip();
-    for(const a of todosAxiais().filter(a=>a.visivel)){const g=geometriaAxial(a),base=iw*.25*g.tamanho/100,aw=base*g.eixoX/100,ah=base*imagens[3].naturalHeight/imagens[3].naturalWidth*g.eixoY/100;c.save();c.translate(x-r+iw*a.x/100,y-r+iw*a.y/100);c.rotate(g.giro*Math.PI/180);c.drawImage(imagens[3],-aw/2,-ah/2,aw,ah);c.restore();}
+    for(const a of todosAxiais().filter(a=>a.visivel)){const g=geometriaAxial(a),base=iw*.25*g.tamanho/100,aw=base*g.eixoX/100,ah=base*imagens[3].naturalHeight/imagens[3].naturalWidth*g.eixoY/100;c.save();c.translate(x-r+iw*a.x/100,y-r+iw*a.y/100);c.rotate(g.giro*Math.PI/180);c.globalAlpha*=1-g.transparencia/100;c.drawImage(imagens[3],-aw/2,-ah/2,aw,ah);c.restore();}
     c.restore();
   }
   function desenhar(){
@@ -195,7 +200,7 @@
     if(carregado){pintar(tela);pintarLesoes(telaLesoes);}
     pintarAnotacoes(telaRotulo,false);
   }
-  function validarBase(e){if(e===undefined)return;const falhar=()=>{throw Error('Posições da parede abdominal incompatíveis. O mapa aberto foi preservado.');};if(!e||typeof e!=='object')falhar();for(const k of ['ligamentos','lupa','cicatriz'])if(typeof e[k]!=='boolean')falhar();for(const [k,[xmin,xmax,ymin,ymax]]of Object.entries(limites)){const p=e[k];if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<xmin||p.x>xmax||p.y<ymin||p.y>ymax)falhar();}if(e.axial!==undefined){const a=e.axial;if(!a||typeof a.visivel!=='boolean'||!Number.isFinite(a.x)||!Number.isFinite(a.y)||Math.hypot(a.x-50,a.y-50)>32.000001)falhar();for(const [chave,min,max]of [['giro',-180,180],['tamanho',5,250],['eixoX',40,250],['eixoY',40,250]])if(a[chave]!==undefined&&(!Number.isFinite(a[chave])||a[chave]<min||a[chave]>max))falhar();if(a.nome!==undefined&&(typeof a.nome!=='string'||a.nome.length>60))falhar();if(a.textoPersonalizado!==undefined&&(typeof a.textoPersonalizado!=='string'||a.textoPersonalizado.length>1000))falhar();for(const k of ['medida1','medida2','medida3','distanciaPeritonio','distanciaPele'])if(a[k]!==undefined&&(typeof a[k]!=='string'||a[k].length>12||!/^\d*(,\d{0,3})?$/.test(a[k])))falhar();if(a.rotulo!==undefined){const p=a.rotulo;if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<13||p.x>87||p.y<2||p.y>85)falhar();}}}
+  function validarBase(e){if(e===undefined)return;const falhar=()=>{throw Error('Posições da parede abdominal incompatíveis. O mapa aberto foi preservado.');};if(!e||typeof e!=='object')falhar();for(const k of ['ligamentos','lupa','cicatriz'])if(typeof e[k]!=='boolean')falhar();for(const [k,[xmin,xmax,ymin,ymax]]of Object.entries(limites)){const p=e[k];if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<xmin||p.x>xmax||p.y<ymin||p.y>ymax)falhar();}if(e.axial!==undefined){const a=e.axial;if(a?.transparencia!==undefined&&(!Number.isInteger(a.transparencia)||a.transparencia<0||a.transparencia>100))falhar();if(!a||typeof a.visivel!=='boolean'||!Number.isFinite(a.x)||!Number.isFinite(a.y)||Math.hypot(a.x-50,a.y-50)>32.000001)falhar();for(const [chave,min,max]of [['giro',-180,180],['tamanho',5,250],['eixoX',40,250],['eixoY',40,250]])if(a[chave]!==undefined&&(!Number.isFinite(a[chave])||a[chave]<min||a[chave]>max))falhar();if(a.nome!==undefined&&(typeof a.nome!=='string'||a.nome.length>60))falhar();if(a.textoPersonalizado!==undefined&&(typeof a.textoPersonalizado!=='string'||a.textoPersonalizado.length>1000))falhar();for(const k of ['medida1','medida2','medida3','distanciaPeritonio','distanciaPele'])if(a[k]!==undefined&&(typeof a[k]!=='string'||a[k].length>12||!/^\d*(,\d{0,3})?$/.test(a[k])))falhar();if(a.rotulo!==undefined){const p=a.rotulo;if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<13||p.x>87||p.y<2||p.y>85)falhar();}}}
   ligamentos.onclick=()=>{estado.ligamentos=!estado.ligamentos;desenhar();};lupa.onclick=()=>{estado.lupa=!estado.lupa;desenhar();};cicatriz.onclick=()=>{estado.cicatriz=!estado.cicatriz;desenhar();};q('restaurar').onclick=()=>{Object.assign(estado,{janela:{x:61,y:8},ponto:{x:64,y:61},cicatrizPos:{x:0,y:0}});if(estado.axial)estado.axial={...estado.axial,x:35,y:48,rotulo:posicaoInicialRotulo()};desenhar();};
   new ResizeObserver(desenhar).observe(mapa);
   function validar(e){

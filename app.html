@@ -490,6 +490,9 @@
             <img loading="lazy" src="assets/lesoes/intestinal-compacta.png" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Intestinal</span>
           </button></div>
+<button class="modelo-lesao" type="button" data-inserir-lesao-uterina>
+            <img style="object-fit:contain" alt="" /><span>Lesão uterina</span>
+          </button>
 <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/adenomiose-difusa-sagital.png" data-nome="Adenomiose difusa sagital" data-corte-adenomiose="sagital" data-proporcao="1.326" data-sem-recorte="true" data-tamanho-inicial="250" data-tamanho-minimo="5">
             <img loading="lazy" src="assets/lesoes/adenomiose-difusa-sagital.png" alt="" /><span>Adenomiose difusa sagital</span>
           </button>
@@ -1010,6 +1013,10 @@
           <span>Eixo Y · vertical <strong data-valor-eixo-y>100%</strong></span>
           <input type="range" min="40" max="250" step="5" value="100" data-controle-eixo-y />
         </label>
+        <label class="calibracao-mapa__controle" data-ajuste-transparencia-lesao>
+          <span>Transparência <strong data-valor-transparencia-lesao>0%</strong></span>
+          <input type="range" min="0" max="100" step="1" value="0" data-controle-transparencia-lesao />
+        </label>
         <fieldset class="medidas-editor">
           <legend>Medidas em centímetros</legend>
           <label class="medidas-editor__nome">
@@ -1133,8 +1140,8 @@
       <script src="orgaos-motor.js?v=trajeto-ureteres-20261216"></script>
       <script src="ovarios-histerectomia.js?v=histerectomia-tubas-20261213"></script>
       <script src="orgaos-editor.js?v=trajeto-ureteres-20261216"></script>
-      <script src="utero-motor.js?v=adenomiose-sagital-20261213"></script>
-      <script src="utero-editor.js?v=adenomiose-sagital-20261213"></script>
+      <script src="utero-motor.js?v=ajustes-uterinos-20261218"></script>
+      <script src="utero-editor.js?v=ajustes-uterinos-20261218"></script>
       <script src="mapa-visual.js?v=20260803-adenomiose3"></script>
       <script src="pdf-manual.js?v=paisagem-20261206"></script>
       <script src="editor-documento.js?v=atalhos-pdf-20261215"></script>
@@ -1144,19 +1151,20 @@
       <script src="tubas/espessamento.js?v=utero-20261112"></script>
       <script src="tubas/movimento.js?v=histerectomia-tubas-20261213"></script>
       <script src="tubas/motor.js?v=histerectomia-tubas-20261213"></script>
-      <script src="tubas/editor.js?v=histerectomia-tubas-20261213"></script>
-      <script src="utero-coronal-motor.js?v=coronal-fechado-20261205"></script>
-      <script src="utero-coronal-editor.js?v=trajeto-ureteres-20261216"></script>
+      <script src="tubas/editor.js?v=ajustes-uterinos-20261218"></script>
+      <script src="utero-coronal-motor.js?v=ajustes-uterinos-20261218"></script>
+      <script src="utero-coronal-editor.js?v=ajustes-uterinos-20261218"></script>
       <script src="visualizacao-utero.js?v=coronal-fechado-20261205"></script>
-      <script src="parede-abdominal.js?v=medidas-20261206"></script>
+      <script src="parede-abdominal.js?v=controle-transparencia-20261218"></script>
       <script src="abdome-folha.js?v=20261104"></script>
       <script src="istmocele.js?v=20261105"></script>
       <script src="anastomoses-motores.js?v=20261124g"></script>
       <script src="anastomoses-editor.js?v=miomas-20261207"></script>
-      <script src="falha-peritoneal-proporcional.js?v=20261125-60"></script>
+      <script src="falha-peritoneal-proporcional.js?v=ajustes-uterinos-20261218"></script>
       <script src="mioma-submucoso.js?v=miomas-20261207"></script>
       <script src="tamanho-orgaos.js?v=movimentos-20261214"></script>
-      <script src="editor-manual.js?v=mapa-especial-paisagem-20261217"></script>
+      <script src="manto-serosa.js?v=recorte-sagital-2"></script>
+      <script src="editor-manual.js?v=setores-20261218"></script>
       <script src="historico-manual.js?v=mapas-associados-20261217"></script>
       <script src="ordem-lesoes.js?v=ordem-lesoes-20261118"></script>
       <script src="personalizar-editor.js?v=medidas-20261206"></script>

@@ -1,3 +1,7 @@
+window.endocartaPontoMaisProximo = (trajeto, x, y) => {
+ const distancia = p => (p.x-x)**2 + (p.y-y)**2;
+ return trajeto.reduce((melhor,p) => distancia(p)<distancia(melhor)?p:melhor);
+};
 (() => {
  'use strict';
  const M=window.endomapaTubasModelos,entradas=new Map();let conta,motorHisterectomias,restaurando=false;
@@ -167,7 +171,7 @@
    if(e.tipo==='posicao'){const base=e.motor.ponto(l,e.tipo,chave,e.estado),antes=inverter(e,l,a.p,base),depois=inverter(e,l,{x:a.p.x+dx,y:a.p.y+dy},antes);e.motor.movimento.definir(l,e.estado[l].posicao,Number(chave),a.pose.x+depois.x-antes.x,a.pose.y+depois.y-antes.y);agendar(e);posicionar(e)}else{
     // Busca no trajeto exibido, incluindo o deslocamento ovariano.
     if(!a.caminho){a.caminho=[];const s=e.tipo==='hidro'?e.estado[l]:e.tipo==='tubas'?e.estado[l].tuba:e.estado[l].espessamento,antes=s[chave];for(let t=0;t<=100;t+=.25){s[chave]=t;a.caminho.push({t,...ponto(e,l,chave)})}s[chave]=antes;}
-    let dist=Infinity,v=0;for(const p of a.caminho){const d=(p.x-a.p.x-dx)**2+(p.y-a.p.y-dy)**2;if(d<dist){dist=d;v=p.t}}definir(e,l,chave,v);
+    definir(e,l,chave,window.endocartaPontoMaisProximo(a.caminho,a.p.x+dx,a.p.y+dy).t);
    }ev.preventDefault();
   };
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=ev=>{if(e.arraste?.id===ev.pointerId)e.arraste=null};e.marcadores.append(b);
