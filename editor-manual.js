@@ -2295,16 +2295,17 @@
 
   function conferirIdentificacaoParaExportar() {
     const campos = documento?.capturar()?.cabecalho?.campos || [];
-    const temNomePaciente = campos.some(c => {
-      const nome = c.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ').replace(/[:.]+$/, '').trim();
-      return Boolean(c.valor.trim()) && /^(?:paciente|nome(?: completo)?(?: (?:d[ao] |de )?paciente)?)$/.test(nome);
-    });
-    if (!temNomePaciente) return true;
+    if (!campos.some(campo => campo.valor.trim())) return true;
+
     const cfg = window.endomapaMedico?.configuracoes;
-    const nome = String(cfg?.nome_medico || '').trim();
+    const nome = String(cfg?.nome_medico || '').trim().replace(/^dr(?:a)?\.?\s+/iu, '');
+    const partesDoNome = nome.split(/\s+/).filter(parte =>
+      !/^(?:da|das|de|do|dos|e)$/iu.test(parte) &&
+      /^\p{L}{2,}(?:[-'’]\p{L}+)*$/u.test(parte)
+    );
     const crm = String(cfg?.crm || '').trim();
     estadoMapa.hidden = false;
-    if (!nome || !/[0-9]/.test(crm)) {
+    if (partesDoNome.length < 2 || !/[0-9]/.test(crm)) {
       const janela = document.createElement('dialog');
       janela.className = 'config-dialog';
       janela.dataset.avisoIdentificacao = '';
@@ -2316,7 +2317,7 @@
       titulo.textContent = 'Identificação profissional';
       const aviso = document.createElement('p');
       aviso.className = 'config-intro';
-      aviso.textContent = 'Em respeito à LGPD e para proteger os dados pessoais, o Endocarta permite copiar ou exportar mapas com o nome do paciente somente quando contém o nome do médico e o número do CRM.';
+      aviso.textContent = 'Em respeito à LGPD e para proteger os dados pessoais, o Endocarta exige o nome completo e o CRM do médico para copiar ou baixar um laudo com dados da paciente.';
       const orientacao = document.createElement('p');
       orientacao.className = 'config-intro';
       orientacao.textContent = 'Acesse as Configurações (engrenagem na parte superior da tela). Em Identificação profissional, preencha seu nome completo e CRM e toque em Salvar alterações. Depois, tente novamente.';
@@ -2342,12 +2343,12 @@
       corpo.append(titulo, aviso, orientacao, atalho, fechar);
       janela.append(corpo);
       document.body.append(janela);
-      estadoMapa.textContent = 'Preencha seu nome e CRM nas Configurações antes de exportar.';
+      estadoMapa.textContent = 'Preencha seu nome completo e CRM nas Configurações antes de exportar.';
       janela.showModal();
       return false;
     }
     if (podeExportarDivulgacao && exportarDivulgacao?.checked) {
-      estadoMapa.textContent = 'Para exportar um mapa com nome da paciente, desmarque Exportar para divulga\u00e7\u00e3o para manter sua identifica\u00e7\u00e3o profissional.';
+      estadoMapa.textContent = 'Para exportar um mapa com dados da paciente, desmarque Exportar para divulga\u00e7\u00e3o para manter sua identifica\u00e7\u00e3o profissional.';
       return false;
     }
     return true;
