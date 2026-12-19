@@ -102,7 +102,7 @@
   async function carregarTextura(vista) {
     try {
       const imagem = new Image();
-      imagem.src = 'referencia-lesao-uterina-' + vista + '.png';
+      imagem.src = 'assets/lesoes/referencia-lesao-uterina-' + vista + '.png';
       await imagem.decode();
       const fonte = novoCanvas(imagem.naturalWidth,imagem.naturalHeight);
       const ctx = fonte.getContext('2d');
