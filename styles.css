@@ -2527,3 +2527,29 @@ body:has(.fusao-integrada:not([hidden])){min-width:0}
 .tamanho-orgaos-local input { width: 100%; min-width: 0; min-height: 30px; accent-color: #acbb8d; }
 .tamanho-orgaos-local output { text-align: right; }
 .tamanho-orgaos-local .botao { width: auto; min-height: 34px; margin: 0; padding: 4px 10px; font-size: .83rem; }
+
+.biblioteca-lesoes__colunas .modelo-lesao {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 104px;
+  padding-inline: 5px;
+}
+
+.biblioteca-lesoes__colunas .modelo-lesao img {
+  max-width: 100%;
+}
+
+.biblioteca-lesoes__colunas .modelo-lesao span {
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 1000px) {
+  .editor-manual {
+    grid-template-columns: clamp(360px, 30vw, 430px) minmax(0, 1fr) 320px;
+  }
+
+  .biblioteca-lesoes {
+    --colunas-biblioteca: minmax(0, 1fr) minmax(0, 1.8fr);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+}
