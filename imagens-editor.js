@@ -83,18 +83,46 @@
     return mudou;
   }
 
+  function alinharColunasDaBiblioteca(colunas) {
+    const listas = Array.from(colunas.children);
+    let observados = new Set();
+    let quadro;
+
+    function atualizar() {
+      quadro = undefined;
+      const [pessoais,padrao] = listas.map(lista => Array.from(lista.children)
+        .map(cartao => cartao.getBoundingClientRect().height).filter(altura => altura > 0));
+      const linhas = Array.from({length:Math.max(pessoais.length,padrao.length)}, (_,indice) =>
+        `${Math.ceil(Math.max(pessoais[indice] ?? 0,padrao[indice] ?? 0))}px`
+      ).join(' ');
+      if (colunas.style.getPropertyValue('--alturas-biblioteca') !== linhas) {
+        colunas.style.setProperty('--alturas-biblioteca',linhas);
+      }
+    }
+
+    function agendar() {
+      if (quadro === undefined) quadro = requestAnimationFrame(atualizar);
+    }
+
+    const alturaDosCartoes = new ResizeObserver(agendar);
+    function observarCartoes() {
+      const atuais = new Set(listas.flatMap(lista => Array.from(lista.children)));
+      for (const cartao of observados) if (!atuais.has(cartao)) alturaDosCartoes.unobserve(cartao);
+      for (const cartao of atuais) if (!observados.has(cartao)) alturaDosCartoes.observe(cartao);
+      observados = atuais;
+      agendar();
+    }
+
+    const mudancasNaLista = new MutationObserver(observarCartoes);
+    for (const lista of listas) mudancasNaLista.observe(lista,{childList:true});
+    observarCartoes();
+  }
+
   function iniciar(destino, inserir) {
     if (!destino) return;
-    const lista = destino.querySelector('.biblioteca-lesoes__lista');
-    const legenda = destino.querySelector('[data-alternar-anotacoes]');
-    const ligamento = lista.querySelector('[data-nome="Ligamento uterossacro"]');
-    const cartaoLigamento = ligamento?.closest('.modelo-insercao') ?? ligamento;
-    const abrir = document.createElement('button');
-    abrir.type = 'button';
-    abrir.className = 'botao botao--secundario';
-    abrir.dataset.abrirImagens = '';
-    abrir.setAttribute('aria-haspopup','dialog');
-    abrir.textContent = 'Imagem';
+    const lista = destino.querySelector('[data-lista-lesoes-personalizadas]');
+    alinharColunasDaBiblioteca(lista.parentElement);
+    const abrir = destino.querySelector('[data-abrir-imagens]');
     const painel = document.createElement('dialog');
     painel.dataset.imagensEditor = '';
     painel.setAttribute('aria-labelledby','titulo-imagens-editor');
@@ -118,7 +146,7 @@
         </div>
         <div class="imagens-editor__acoes">
           <label><input type="checkbox" data-imagem-com-lado> Mostrar seletor de lado</label>
-          <div data-lado-na-imagem hidden></div>
+          <div class="modelo-insercao__opcoes" data-lado-na-imagem hidden></div>
         </div>
         <div class="imagens-editor__acoes">
           <button type="button" data-iniciar-contorno="retangulo">Recorte retangular</button>
@@ -153,16 +181,14 @@
           <button type="button" data-guardar-imagem>Salvar em Lesões personalizadas</button>
         </div>
       </div>`;
-    legenda.before(abrir);
     const atualizarConsultaAdministrativa = prepararConsultaAdministrativa(destino);
     const avisoBiblioteca = document.createElement('p');
     avisoBiblioteca.className = 'biblioteca-lesoes__aviso';
     avisoBiblioteca.setAttribute('role','status');
-    lista.before(avisoBiblioteca);
+    lista.parentElement.before(avisoBiblioteca);
     document.body.append(painel);
     abrir.onclick = () => painel.showModal();
     painel.querySelector('[data-fechar-imagens]').onclick = () => painel.close();
-    const limparCartoes = () => lista.querySelectorAll('[data-lesao-personalizada]').forEach(cartao => cartao.remove());
     const campo = painel.querySelector('[type="file"]'), nome = painel.querySelector('[type="text"]');
     const previa = painel.querySelector('img'), opcoes = painel.querySelector('[data-previa-imagem]');
     const areaImagem = painel.querySelector('[data-area-imagem]');
@@ -852,7 +878,9 @@
     function inserirImagemAtual() {
       try {
         const {item,largura,altura} = lerModelo();
-        if (inserir({...item,lado:usarLado.checked ? ladoDaImagem.seletor.value : undefined}) !== false) {
+        const resultado = inserir({...item,lado:usarLado.checked ? ladoDaImagem.seletor.value : undefined});
+        if (typeof resultado === 'string') status.textContent = resultado;
+        else if (resultado !== false) {
           status.textContent = `Imagem inserida no mapa. Dimensões de ${largura} × ${altura} pixels.`;
         }
       }
@@ -864,7 +892,9 @@
         let dados;
         if (simulada()) dados = locais(id);
         else {
-          const resposta = await cliente().from('lesoes_personalizadas').select('id,nome,imagem,proporcao,tem_seletor_lado').eq('user_id', id).order('nome');
+          const resposta = await cliente().from('lesoes_personalizadas')
+            .select('id,nome,imagem,proporcao,tem_seletor_lado')
+            .eq('user_id',id).order('criada_em',{nullsFirst:true}).order('nome').order('id');
           if (resposta.error) throw resposta.error;
           dados = resposta.data;
         }
@@ -875,6 +905,8 @@
           if (!item) return;
           const cartao = document.createElement('div'), botao = document.createElement('button');
           cartao.dataset.lesaoPersonalizada = '';
+          const blocoInsercao = document.createElement('div');
+          blocoInsercao.className = 'lesao-personalizada__insercao';
           botao.type = 'button'; botao.className = 'modelo-lesao';
           const miniatura = new Image(); miniatura.src = item.modelo; miniatura.alt = '';
           const rotulo = document.createElement('span'); rotulo.textContent = item.nome;
@@ -886,17 +918,27 @@
           inserirCartao.className = 'modelo-insercao__inserir';
           inserirCartao.textContent = 'Inserir';
           inserirCartao.setAttribute('aria-label', `Inserir ${item.nome} com o lado escolhido`);
-          opcoesInsercao.append(lado.rotulo,inserirCartao);
+          opcoesInsercao.append(lado.rotulo);
           const opcoes = document.createElement('details');
           const resumo = document.createElement('summary'); resumo.textContent = 'Opções';
+          const acoes = document.createElement('div');
+          acoes.className = 'lesao-personalizada__acoes';
           const rotuloLado = document.createElement('label');
           const campoLado = document.createElement('input'); campoLado.type = 'checkbox';
           campoLado.checked = registro.tem_seletor_lado === true;
           campoLado.setAttribute('aria-label', `Mostrar seletor de lado para ${item.nome}`);
           rotuloLado.append(campoLado,' Seletor de lado');
-          opcoesInsercao.hidden = !campoLado.checked;
+          const atualizarSeletores = ativo => {
+            blocoInsercao.classList.toggle('modelo-insercao',ativo);
+            opcoesInsercao.hidden = !ativo;
+            inserirCartao.hidden = !ativo;
+          };
+          atualizarSeletores(campoLado.checked);
           botao.append(miniatura, rotulo);
-          botao.onclick = inserirCartao.onclick = () => inserir({...item,lado:opcoesInsercao.hidden ? undefined : lado.seletor.value});
+          botao.onclick = inserirCartao.onclick = () => {
+            const resultado = inserir({...item,lado:opcoesInsercao.hidden ? undefined : lado.seletor.value});
+            if (typeof resultado === 'string') avisoBiblioteca.textContent = resultado;
+          };
           campoLado.onchange = async () => {
             const ativo = campoLado.checked;
             campoLado.disabled = true;
@@ -910,7 +952,7 @@
                   .update({tem_seletor_lado:ativo}).eq('id',registro.id).eq('user_id',id);
                 if (error) throw error;
               }
-              if (conta === id) opcoesInsercao.hidden = !ativo;
+              if (conta === id) atualizarSeletores(ativo);
             } catch {
               campoLado.checked = !ativo;
               if (conta === id) avisoBiblioteca.textContent = 'Não foi possível salvar o seletor de lado.';
@@ -931,11 +973,12 @@
               await listar(id);
             } catch { if (conta === id) avisoBiblioteca.textContent = 'Não foi possível remover a imagem.'; excluir.disabled = false; }
           };
-          opcoes.append(resumo,rotuloLado,excluir);
-          cartao.append(botao,opcoesInsercao,opcoes); cartoes.append(cartao);
+          opcoes.append(resumo,rotuloLado);
+          acoes.append(opcoes,excluir);
+          blocoInsercao.append(botao,opcoesInsercao,inserirCartao);
+          cartao.append(blocoInsercao,acoes); cartoes.append(cartao);
         });
-        limparCartoes();
-        lista.insertBefore(cartoes, cartaoLigamento);
+        lista.replaceChildren(cartoes);
       } catch { if (conta === id) avisoBiblioteca.textContent = 'Não foi possível carregar as lesões personalizadas.'; }
     }
     async function salvarImagemAtual() {
@@ -970,7 +1013,7 @@
       reiniciarLado(); avisoBiblioteca.textContent = '';
       conta = perfil?.user_id; sequencia++; campo.value = ''; opcoes.hidden = true; original = null; fonteInteligente = null; fonteOriginal = null;
       recorteManual = false; origemX = origemY = 0;
-      previa.removeAttribute('src'); fecharInteligente(); limparCartoes();
+      previa.removeAttribute('src'); fecharInteligente(); lista.replaceChildren();
       if (conta) listar(conta);
     }
     carregarConta(window.endomapaMedico);

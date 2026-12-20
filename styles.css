@@ -1700,28 +1700,45 @@ h1 span {
   gap: 12px;
 }
 
-.biblioteca-lesoes__lista {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+.biblioteca-lesoes {
+  --colunas-biblioteca: repeat(2, minmax(0, 1fr));
+  --espaco-biblioteca: 8px;
+  container: lesoes / inline-size;
 }
-.biblioteca-lesoes__acoes {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+.biblioteca-lesoes > h2 { text-align:right; }
+.biblioteca-lesoes__lista,
+.biblioteca-lesoes__personalizadas {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--alturas-biblioteca, none);
+  align-items:start;
+  align-content:start;
+  gap:var(--espaco-biblioteca);
+  min-width:0;
 }
+.biblioteca-lesoes__acoes,
+.biblioteca-lesoes__colunas {
+  display:grid; grid-template-columns:var(--colunas-biblioteca); gap:var(--espaco-biblioteca);
+}
+.biblioteca-lesoes__colunas { align-items:start; container:cartoes-lesoes / inline-size; }
 .biblioteca-lesoes__acoes > button {
-  width:100%; min-width:0; min-height:44px; margin:0; padding:8px 6px; white-space:normal;
+  width:100%; min-width:0; min-height:48px; margin:0; padding:8px 6px;
+  white-space:normal; overflow-wrap:anywhere; font-size:clamp(.78rem,4.4cqi,1rem);
 }
 [data-lesao-personalizada] {
-  display:grid; grid-template-rows:1fr auto auto; gap:4px; min-width:0;
+  display:grid; gap:4px; min-width:0;
 }
-[data-lesao-personalizada] .modelo-lesao { height:100%; }
+[data-lesao-personalizada] .modelo-lesao { width:100%; }
+[data-lesao-personalizada] .modelo-lesao img { object-fit:contain; border-radius:0; }
+.biblioteca-lesoes__colunas .modelo-lesao span { max-width:100%; overflow-wrap:anywhere; }
 [data-lesao-personalizada] details { font-size:.78rem; }
 [data-lesao-personalizada] summary { cursor:pointer; min-height:32px; padding:6px 2px; box-sizing:border-box; }
 [data-lesao-personalizada] details label { display:block; overflow-wrap:anywhere; }
+.lesao-personalizada__acoes { display:flex; align-items:start; justify-content:space-between; flex-wrap:wrap; gap:2px; }
 .lesao-personalizada__lado[hidden], .biblioteca-lesoes__aviso:empty, [data-lado-na-imagem][hidden] { display:none; }
 .biblioteca-lesoes__aviso { margin:0; font-size:.85rem; }
 .lesao-personalizada__remover {
-  min-height:32px; padding:4px 6px; border:0; border-radius:6px;
+  min-height:34px; padding:4px; border:0; border-radius:6px;
   background:transparent; color:var(--texto); text-decoration:underline; cursor:pointer;
   font:inherit; font-size:.78rem;
 }
@@ -1898,6 +1915,20 @@ h1 span {
 }
 .modelo-insercao:focus-within { border-color: var(--dourado); }
 .modelo-insercao__inserir:hover { background: var(--fundo); }
+.biblioteca-lesoes__colunas .modelo-insercao {
+  grid-template-columns:minmax(0, .9fr) minmax(78px, 1.1fr); gap:8px; padding:8px;
+}
+.biblioteca-lesoes__colunas .modelo-insercao__opcoes select { padding-inline:5px; }
+.biblioteca-lesoes__colunas .modelo-insercao > .modelo-lesao {
+  height:auto; min-height:0; grid-template-rows:54px 3.75em; gap:6px;
+}
+.biblioteca-lesoes__colunas .modelo-insercao > .modelo-lesao img { max-width:100%; }
+.biblioteca-lesoes__colunas .modelo-insercao > .modelo-lesao span {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden;
+}
+@container cartoes-lesoes (max-width: 310px) {
+  .biblioteca-lesoes__colunas .modelo-insercao { grid-template-columns:minmax(0,1fr); }
+}
 
 .controles-lesao[hidden] {
   display: none;
@@ -2051,6 +2082,9 @@ h1 span {
 .medida-lesao-editavel[hidden] {
   display: none;
 }
+[data-legendas-ocultas] [data-camada-editor] :is(.medida-lesao-editavel, .linha-medida-editavel) {
+  display:none;
+}
 
 .linha-medida-editavel {
   position: absolute;
@@ -2177,7 +2211,7 @@ h1 span {
 @media (min-width: 1000px) {
   .editor-manual {
     width: min(100%, 1600px);
-    grid-template-columns: 220px minmax(0, 1fr) 320px;
+    grid-template-columns: clamp(260px, 24vw, 300px) minmax(0, 1fr) 320px;
     grid-template-areas:
       "cabecalho cabecalho cabecalho"
       "biblioteca mapa controles"
@@ -2198,10 +2232,6 @@ h1 span {
     top: 84px;
     max-height: calc(100svh - 162px);
     overflow-y: auto;
-  }
-
-  .biblioteca-lesoes__lista {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .editor-manual__area {

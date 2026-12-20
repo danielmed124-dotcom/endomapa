@@ -912,6 +912,11 @@
 
   function ehLesaoOvariana(nome) { return /^(Folículo|Cisto|Endometrioma|Corpo Lúteo|Cisto hemorrágico|Teratoma)$/.test(nome); }
 
+  function ovarioFoiRetirado(vista,lado) {
+    return window.endocartaHisterectomias.semOvario(vista,lado) ||
+      vista === 'ooforectomia-bilateral' || vista === `ooforectomia-${lado === 'direito' ? 'direita' : 'esquerda'}`;
+  }
+
   function transparenciaDaLesao(dados) {
     return dados.transparencia === undefined ? (ehLesaoOvariana(dados.nome) ? 35 : 0) : Number(dados.transparencia);
   }
@@ -993,7 +998,7 @@
         if (existente) { selecionar(existente); return; }
       }
       const ladoAtual = lado?.value;
-      if (ovariano && (window.endocartaHisterectomias.semOvario(vistaAtiva, ladoAtual) || vistaAtiva === 'ooforectomia-bilateral' || vistaAtiva === `ooforectomia-${ladoAtual === 'direito' ? 'direita' : 'esquerda'}`)) {
+      if (ovariano && ovarioFoiRetirado(vistaAtiva,ladoAtual)) {
         mostrar('Este ovário foi retirado no mapa escolhido. Escolha o outro lado ou outro mapa.');
         return;
       }
@@ -1183,8 +1188,10 @@
   window.addEventListener('endomapa:perfil-carregado', evento => atualizarFonteLesoes(evento.detail));
   window.addEventListener('endomapa:perfil-carregado', evento => atualizarUnidadeMedidas(evento.detail));
   window.addEventListener('endomapa:perfil-carregado', evento => atualizarPermissaoDivulgacao(evento.detail));
+  const areaDosMapas = document.querySelector('.editor-manual__area');
   const botaoAnotacoes = document.querySelector('[data-alternar-anotacoes]');
   function atualizarBotaoAnotacoes() {
+    areaDosMapas?.toggleAttribute('data-legendas-ocultas',anotacoesOcultas);
     if (botaoAnotacoes) {
       botaoAnotacoes.hidden = false;
       botaoAnotacoes.textContent = anotacoesOcultas ? 'Sem legenda' : 'Com legenda';
@@ -1291,7 +1298,6 @@
   incluirSagital.addEventListener('change', atualizarAssociacaoEspecial);
   incluirCoronalAbdominal.addEventListener('change', atualizarAssociacaoEspecial);
 
-  const areaDosMapas = document.querySelector('.editor-manual__area');
   const desenhosPrincipais = ['coronal', 'sagital'].map(vista =>
     areaDosMapas?.querySelector(`[data-vista-manual="${vista}"] .mapa-editor__desenho`));
   let quadroDeAlinhamento;
@@ -1637,9 +1643,23 @@
 
   window.endocartaImagensEditor?.iniciar(document.querySelector('.biblioteca-lesoes'), item => {
     if (window.endomapaEditorManual.ocupado()) { mostrar('Aguarde a exportação ou o carregamento terminar.'); return false; }
+    let posicaoOvario;
+    if (item.lado) {
+      if (ovarioFoiRetirado(vistaAtiva,item.lado)) {
+        const mensagem = 'Este ovário foi retirado no mapa escolhido. Escolha o outro lado ou outro mapa.';
+        mostrar(mensagem);
+        return mensagem;
+      }
+      posicaoOvario = ehVistaAbdominal(vistaAtiva) ? null : posicaoDeInsercao('Endometrioma',item.lado,0,1);
+      if (!posicaoOvario) {
+        const mensagem = 'Escolha uma vista com ovários para inserir a imagem com lado.';
+        mostrar(mensagem);
+        return mensagem;
+      }
+    }
     registrarPasso();
-    const nomeNoMapa = item.lado ? `${item.nome} (${item.lado})` : item.nome;
-    adicionarLesao(item.modelo, 'Imagem personalizada', item.proporcao, item.semRecorte, item.tamanhoInicial, '0', item.tamanhoMinimo, { imagemImportada: 'true', nomeNoMapa });
+    adicionarLesao(item.modelo, 'Imagem personalizada', item.proporcao, item.semRecorte, item.tamanhoInicial, '0', item.tamanhoMinimo,
+      { ...posicaoOvario, imagemImportada:'true', nomeNoMapa:item.nome });
     return true;
   });
   function adicionarLesao(src, nome, proporcao = "1.8", semRecorte = "false", tamanhoInicial = "100", giroInicial = "0", tamanhoMinimo = "40", dadosCopiados = null) {
