@@ -37,7 +37,7 @@
       // As duas consultas são independentes e usam o mesmo usuário autenticado.
       const [resultadoPerfil, resultadoRecursos] = await Promise.all([
         clienteSupabase.from("medicos").select("id, user_id, clinica_id, titulo, nome, assinatura, ativo").eq("user_id", data.user.id).single(),
-        clienteSupabase.from('recursos_conta').select('pode_ocultar_anotacoes,pode_exportar_divulgacao,indicar_lados_mapas,logo_semeare,logo_granvitta,logo_ana_paula,unidade_medidas,acrescimo_fonte_lesoes_pt,pode_ver_adesao').eq('user_id', data.user.id).maybeSingle(),
+        clienteSupabase.from('recursos_conta').select('pode_ocultar_anotacoes,pode_exportar_divulgacao,indicar_lados_mapas,logo_semeare,logo_granvitta,logo_ana_paula,unidade_medidas,acrescimo_fonte_lesoes_pt,pode_ver_adesao,pode_consultar_lesoes_personalizadas').eq('user_id', data.user.id).maybeSingle(),
       ]);
       const {data:perfil,error:erroPerfil}=resultadoPerfil;
       if (erroPerfil || !perfil || perfil.ativo !== "sim") {
@@ -54,7 +54,7 @@
         pode_ocultar_anotacoes: false, pode_exportar_divulgacao: false,
         indicar_lados_mapas: false, logo_semeare: false, logo_granvitta: false,
         logo_ana_paula: false, unidade_medidas: 'cm', acrescimo_fonte_lesoes_pt: 0,
-        pode_ver_adesao: false,
+        pode_ver_adesao: false, pode_consultar_lesoes_personalizadas: false,
       }, recursos || {});
       // Estado inicial das letras; o botão Inserir lados está disponível para todas as contas.
       perfil.pode_ajustar_identidade = String(data.user.email || '').trim().toLowerCase() === 'draliviaantunes@gmail.com';

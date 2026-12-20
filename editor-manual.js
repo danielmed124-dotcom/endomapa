@@ -1217,6 +1217,17 @@
     mapa.tabIndex = 0;
     mapa.addEventListener("pointerdown", function () { ativarVista(mapa.dataset.mapaEditor); });
     mapa.addEventListener('focus', function () { ativarVista(mapa.dataset.mapaEditor); });
+    const desenho = mapa.querySelector('.mapa-editor__desenho');
+    desenho.addEventListener('pointermove', evento => {
+      if ((evento.pointerType !== 'mouse' && evento.pointerType !== 'pen') || evento.buttons ||
+          canetaAtiva || borrachaAtiva || exportacaoEmAndamento || restaurandoMontagem) return;
+      const vista = mapa.dataset.mapaEditor;
+      if (vista !== vistaAtiva) ativarVista(vista, false);
+    });
+    desenho.addEventListener('click', evento => {
+      if (!selecionada || !evento.target.matches('.mapa-editor__desenho, [data-mapa-base], [data-camada-editor]')) return;
+      desmarcarLesaoSelecionada();
+    });
     mapa.querySelector("[data-mapa-base]")?.addEventListener("load", atualizarTodasAsLinhas);
   });
   window.addEventListener("endomapa:vistas-alteradas", function (evento) {
@@ -1627,7 +1638,8 @@
   window.endocartaImagensEditor?.iniciar(document.querySelector('.biblioteca-lesoes'), item => {
     if (window.endomapaEditorManual.ocupado()) { mostrar('Aguarde a exportação ou o carregamento terminar.'); return false; }
     registrarPasso();
-    adicionarLesao(item.modelo, 'Imagem personalizada', item.proporcao, item.semRecorte, item.tamanhoInicial, '0', item.tamanhoMinimo, { imagemImportada: 'true', nomeNoMapa: item.nome });
+    const nomeNoMapa = item.lado ? `${item.nome} (${item.lado})` : item.nome;
+    adicionarLesao(item.modelo, 'Imagem personalizada', item.proporcao, item.semRecorte, item.tamanhoInicial, '0', item.tamanhoMinimo, { imagemImportada: 'true', nomeNoMapa });
     return true;
   });
   function adicionarLesao(src, nome, proporcao = "1.8", semRecorte = "false", tamanhoInicial = "100", giroInicial = "0", tamanhoMinimo = "40", dadosCopiados = null) {
@@ -1735,6 +1747,16 @@
     if (botao) botao.textContent = selecionada?.dataset.ordemCamada === 'frente' ? 'Enviar para trás' : 'Trazer para a frente';
   }
   function limiteTamanhoLesao(nome) { return nome === 'Endometrioma' ? 500 : 250; }
+
+  function desmarcarLesaoSelecionada() {
+    if (!selecionada) return;
+    selecionada.classList.remove('lesao-editavel--selecionada');
+    selecoesPorVista.delete(vistaAtiva);
+    selecionada = null;
+    controles.hidden = true;
+    atualizarAlcasDiretas();
+    atualizarBotaoOrdem();
+  }
 
   function selecionar(lesao) {
     window.endocartaManto?.fechar();
@@ -2297,6 +2319,7 @@
 
   function mostrar(texto) { mensagem.textContent = texto; }
   function normalizarNomeLesao(nome) {
+    if (/^aderência v[ée]sico[ -]?uterina$/i.test(nome || '')) return 'Aderência vesicouterina';
     const submucoso=/^mioma submucoso( [123])?$/i.exec(String(nome||''));
     if(submucoso)return 'Mioma submucoso'+(submucoso[1]||'');
     return String(nome||'').replace(/\bmiomas?\b/gi,m=>m.toLowerCase().endsWith('s')?'Leiomiomas':'Leiomioma').replace(/^Adenomiose 1$/i,'Adenomiose').replace(/Leiomioma endocavitário/gi,'Leiomioma 4').replace(/Leiomioma pediculado/gi,'Leiomioma 5');
@@ -2921,9 +2944,9 @@
     const escolha = document.querySelector('input[name="vistas-editor"]:checked')?.value || vistaAtiva;
     const paisagem = paisagemAtiva();
     const quantidade = (paisagem ? vistasDaPaisagem(escolha) : vistasDaEscolha(escolha)).length;
-    const mapas = quantidade === 3 ? 'tr?s mapas' : 'dois mapas';
+    const mapas = quantidade === 3 ? 'três mapas' : 'dois mapas';
     if (botaoPdf) {
-      const detalhe = quantidade === 1 ? nomeDaVista(resolverVista(escolha)) : `${quantidade} p?ginas`;
+      const detalhe = quantidade === 1 ? nomeDaVista(resolverVista(escolha)) : `${quantidade} páginas`;
       const rotuloPaisagem = quantidade === 3 ? 'paisagem + mapa abdominal' : 'paisagem';
       botaoPdf.textContent = paisagem ? `Gerar PDF A4 ${rotuloPaisagem}` : `Gerar PDF A4 (${detalhe})`;
     }

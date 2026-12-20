@@ -1705,6 +1705,26 @@ h1 span {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+.biblioteca-lesoes__acoes {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+}
+.biblioteca-lesoes__acoes > button {
+  width:100%; min-width:0; min-height:44px; margin:0; padding:8px 6px; white-space:normal;
+}
+[data-lesao-personalizada] {
+  display:grid; grid-template-rows:1fr auto auto; gap:4px; min-width:0;
+}
+[data-lesao-personalizada] .modelo-lesao { height:100%; }
+[data-lesao-personalizada] details { font-size:.78rem; }
+[data-lesao-personalizada] summary { cursor:pointer; min-height:32px; padding:6px 2px; box-sizing:border-box; }
+[data-lesao-personalizada] details label { display:block; overflow-wrap:anywhere; }
+.lesao-personalizada__lado[hidden], .biblioteca-lesoes__aviso:empty, [data-lado-na-imagem][hidden] { display:none; }
+.biblioteca-lesoes__aviso { margin:0; font-size:.85rem; }
+.lesao-personalizada__remover {
+  min-height:32px; padding:4px 6px; border:0; border-radius:6px;
+  background:transparent; color:var(--texto); text-decoration:underline; cursor:pointer;
+  font:inherit; font-size:.78rem;
+}
 
 .mapa-editor__inserir-lados {
   display: block;
@@ -2293,6 +2313,21 @@ body:has(.fusao-integrada:not([hidden])){min-width:0}
   .documento-ajustes:has(.painel-desenho [aria-expanded="true"]) .documento-textos { display:none; }
 }
 .documento-texto:focus { outline: 2px solid #187568; }
+[data-abrir-lesoes-usuarios][hidden], [data-lesoes-usuarios] [data-mais][hidden] { display:none; }
+[data-lesoes-usuarios] {
+  width:min(680px,calc(100% - 24px)); max-width:none; max-height:calc(100dvh - 24px);
+  box-sizing:border-box; margin:auto; padding:16px; overflow:auto; border:1px solid var(--borda);
+  border-radius:12px; background:var(--superficie); color:var(--texto);
+}
+[data-lesoes-usuarios]::backdrop { background:#0009; }
+[data-lesoes-usuarios] button, [data-lesoes-usuarios] summary { min-height:44px; }
+[data-lesoes-usuarios] [role="status"]:empty { display:none; }
+.lesoes-usuarios__lista { display:grid; gap:8px; margin:8px 0; }
+.lesoes-usuarios__lista details { border:1px solid var(--borda); border-radius:8px; padding:0 10px; }
+.lesoes-usuarios__lista summary { box-sizing:border-box; padding:10px 0; cursor:pointer; overflow-wrap:anywhere; }
+.lesoes-usuarios__lista img {
+  display:block; max-width:100%; max-height:65dvh; margin:0 auto 10px; object-fit:contain;
+}
 @media (max-width: 600px) { .documento-campo { grid-template-columns: minmax(0, 1fr); } }
 
 .controle-transparencia {display:grid;gap:8px;max-width:480px;padding:12px;border:1px solid var(--borda);border-radius:12px}

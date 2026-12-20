@@ -8,7 +8,7 @@
       content="Monte mapas anatômicos manualmente no Endocarta."
     />
     <title>Área de trabalho | Endocarta</title>
-    <link rel="stylesheet" href="styles.css?v=edicao-direta-20261219" />
+    <link rel="stylesheet" href="styles.css?v=lado-da-imagem" />
     <link rel="stylesheet" href="tubas/editor.css?v=utero-20261112" />
     <link rel="stylesheet" href="painel-adesao.css?v=20261116-numeros">
     <link rel="stylesheet" href="parede-abdominal.css?v=20261101-cor-lupa">
@@ -506,7 +506,10 @@
  <label data-destino-lesao hidden>Adicionar lesão ou imagem ao mapa
    <select aria-label="Mapa de destino"></select>
  </label>
-        <h2 class="secao-dados__titulo" id="titulo-biblioteca">Lesões disponíveis</h2><button class="botao botao--secundario" type="button" data-alternar-anotacoes aria-pressed="false">Com legenda</button>
+        <h2 class="secao-dados__titulo" id="titulo-biblioteca">Lesões disponíveis</h2>
+        <div class="biblioteca-lesoes__acoes">
+          <button class="botao botao--secundario" type="button" data-alternar-anotacoes aria-pressed="false">Com legenda</button>
+        </div>
         <div class="biblioteca-lesoes__lista">
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/endometriose-isolada-referencia-transparente.png" data-nome="Ligamento uterossacro" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65">
             <img loading="lazy" src="assets/lesoes/endometriose-isolada-referencia-transparente.png" alt="" />
@@ -664,11 +667,11 @@
           </button>
           </div>
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-vesicouterina-entrelacada-v11.png"
-            data-nome="Aderência vésico uterina" data-proporcao="1.5052631578947369" data-sem-recorte="true"
+            data-nome="Aderência vesicouterina" data-proporcao="1.5052631578947369" data-sem-recorte="true"
             data-tamanho-inicial="101.19595216191352" data-tamanho-minimo="1" data-x-inicial="46.8721251149954" data-y-inicial="40.87767795438839"
             data-vista-inicial="sagital" data-aderencia-vesicouterina="entrelacada">
             <img loading="lazy" src="assets/lesoes/aderencia-vesicouterina-entrelacada-v11.png" alt="" style="object-fit:contain;background:#fff">
-            <span>Aderência vésico uterina</span>
+            <span>Aderência vesicouterina</span>
           </button>
         </div>
         <p class="mensagem-formulario" data-mensagem-editor>Toque em um modelo para acrescentá-lo ao mapa.</p>
@@ -1179,7 +1182,7 @@
     <link rel="stylesheet" href="utero-coronal.css?v=utero-20261112" />
     <script src="assets/vendor/jspdf-4.2.1.umd.min.js"></script>
     <script src="fusao-integracao.js?v=contador-20261031-1"></script>
-    <script src="app-auth.js?v=entrada-20261206"></script>
+    <script src="app-auth.js?v=biblioteca-administrativa"></script>
     <!-- Arquivos necessários ao editor; conteúdo do template é inerte até o clique. -->
     <template id="scripts-editor">
       <script src="orgaos-deformar.js?v=adenomiose-sagital-20261213"></script>
@@ -1210,7 +1213,7 @@
       <script src="mioma-submucoso.js?v=miomas-20261207"></script>
       <script src="tamanho-orgaos.js?v=movimentos-20261214"></script>
       <script src="manto-serosa.js?v=imagens-publicadas-20261218"></script>
-      <script src="imagens-editor.js?v=resolucao-na-importacao"></script><script src="editor-manual.js?v=concluir-curva-no-mapa"></script>
+      <script src="imagens-editor.js?v=lado-da-imagem"></script><script src="editor-manual.js?v=destino-selecao-e-lado"></script>
       <script src="historico-manual.js?v=mapas-associados-20261217"></script>
       <script src="ordem-lesoes.js?v=ordem-lesoes-20261118"></script>
       <script src="personalizar-editor.js?v=medidas-20261206"></script>

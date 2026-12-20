@@ -12,6 +12,14 @@
         || !Number.isFinite(proporcao) || proporcao < 0.02 || proporcao > 50) return null;
     return { modelo: src, nome, proporcao: String(proporcao), semRecorte: 'true', tamanhoInicial: '95', tamanhoMinimo: '5' };
   }
+  function criarSeletorDeLado(nome) {
+    const rotulo = document.createElement('label');
+    const seletor = document.createElement('select');
+    seletor.setAttribute('aria-label', nome ? `Lado: ${nome}` : 'Lado da imagem');
+    seletor.append(new Option('Direito','direito'), new Option('Esquerdo','esquerdo'));
+    rotulo.append('Lado',seletor);
+    return {rotulo,seletor};
+  }
   function codificarImagem(camada, src = camada.toDataURL('image/webp', qualidadePrevia)) {
     if (imagemValida(src)) return src;
     for (const qualidade of [0.85,0.75,0.65,0.55]) {
@@ -77,6 +85,10 @@
 
   function iniciar(destino, inserir) {
     if (!destino) return;
+    const lista = destino.querySelector('.biblioteca-lesoes__lista');
+    const legenda = destino.querySelector('[data-alternar-anotacoes]');
+    const ligamento = lista.querySelector('[data-nome="Ligamento uterossacro"]');
+    const cartaoLigamento = ligamento?.closest('.modelo-insercao') ?? ligamento;
     const abrir = document.createElement('button');
     abrir.type = 'button';
     abrir.className = 'botao botao--secundario';
@@ -103,6 +115,10 @@
             <strong>Recorte em andamento…</strong>
             <span>A prévia será atualizada quando terminar.</span>
           </div>
+        </div>
+        <div class="imagens-editor__acoes">
+          <label><input type="checkbox" data-imagem-com-lado> Mostrar seletor de lado</label>
+          <div data-lado-na-imagem hidden></div>
         </div>
         <div class="imagens-editor__acoes">
           <button type="button" data-iniciar-contorno="retangulo">Recorte retangular</button>
@@ -137,13 +153,16 @@
           <button type="button" data-guardar-imagem>Salvar em Lesões personalizadas</button>
         </div>
       </div>`;
-    const biblioteca = document.createElement('section');
-    biblioteca.innerHTML = '<h3>Lesões personalizadas</h3><div class="biblioteca-lesoes__lista"></div>';
-    destino.append(abrir, biblioteca);
+    legenda.before(abrir);
+    const atualizarConsultaAdministrativa = prepararConsultaAdministrativa(destino);
+    const avisoBiblioteca = document.createElement('p');
+    avisoBiblioteca.className = 'biblioteca-lesoes__aviso';
+    avisoBiblioteca.setAttribute('role','status');
+    lista.before(avisoBiblioteca);
     document.body.append(painel);
     abrir.onclick = () => painel.showModal();
     painel.querySelector('[data-fechar-imagens]').onclick = () => painel.close();
-    const lista = biblioteca.querySelector('div');
+    const limparCartoes = () => lista.querySelectorAll('[data-lesao-personalizada]').forEach(cartao => cartao.remove());
     const campo = painel.querySelector('[type="file"]'), nome = painel.querySelector('[type="text"]');
     const previa = painel.querySelector('img'), opcoes = painel.querySelector('[data-previa-imagem]');
     const areaImagem = painel.querySelector('[data-area-imagem]');
@@ -154,6 +173,16 @@
     });
     const indicadorRecorte = painel.querySelector('[data-recorte-em-andamento]');
     const status = painel.querySelector('[role="status"]'), guardar = painel.querySelector('[data-guardar-imagem]');
+    const usarLado = painel.querySelector('[data-imagem-com-lado]');
+    const destinoLado = painel.querySelector('[data-lado-na-imagem]');
+    const ladoDaImagem = criarSeletorDeLado();
+    destinoLado.append(ladoDaImagem.rotulo);
+    usarLado.onchange = () => { destinoLado.hidden = !usarLado.checked; };
+    function reiniciarLado() {
+      usarLado.checked = false;
+      destinoLado.hidden = true;
+      ladoDaImagem.seletor.value = 'direito';
+    }
     const tela = document.createElement('canvas'), ctx = tela.getContext('2d', { willReadFrequently: true });
     let original, conta, sequencia = 0, gravando = false;
     const contorno = painel.querySelector('[data-contorno-tela]');
@@ -660,6 +689,7 @@
     campo.onchange = async () => {
       const arquivo = campo.files[0], passagem = ++sequencia;
       definirBorracha(false); limparHistoricoImagem();
+      reiniciarLado();
       opcoes.hidden = true; original = null; fonteInteligente = null; fonteOriginal = null;
       recorteManual = false; origemX = origemY = 0; fecharInteligente();
       escalaDaEdicao = 1;
@@ -822,7 +852,9 @@
     function inserirImagemAtual() {
       try {
         const {item,largura,altura} = lerModelo();
-        if (inserir(item) !== false) status.textContent = `Imagem inserida no mapa. Dimensões de ${largura} × ${altura} pixels.`;
+        if (inserir({...item,lado:usarLado.checked ? ladoDaImagem.seletor.value : undefined}) !== false) {
+          status.textContent = `Imagem inserida no mapa. Dimensões de ${largura} × ${altura} pixels.`;
+        }
       }
       catch (erro) { status.textContent = erro.message; }
     }
@@ -832,21 +864,60 @@
         let dados;
         if (simulada()) dados = locais(id);
         else {
-          const resposta = await cliente().from('lesoes_personalizadas').select('id,nome,imagem,proporcao').eq('user_id', id).order('nome');
+          const resposta = await cliente().from('lesoes_personalizadas').select('id,nome,imagem,proporcao,tem_seletor_lado').eq('user_id', id).order('nome');
           if (resposta.error) throw resposta.error;
           dados = resposta.data;
         }
         if (conta !== id) return;
-        lista.replaceChildren();
+        const cartoes = document.createDocumentFragment();
         dados.forEach(registro => {
           const item = modelo(registro.imagem, registro.nome, registro.proporcao);
           if (!item) return;
           const cartao = document.createElement('div'), botao = document.createElement('button');
+          cartao.dataset.lesaoPersonalizada = '';
           botao.type = 'button'; botao.className = 'modelo-lesao';
           const miniatura = new Image(); miniatura.src = item.modelo; miniatura.alt = '';
           const rotulo = document.createElement('span'); rotulo.textContent = item.nome;
-          botao.append(miniatura, rotulo); botao.onclick = () => inserir(item);
-          const excluir = document.createElement('button'); excluir.type = 'button'; excluir.textContent = 'Remover';
+          const lado = criarSeletorDeLado(item.nome);
+          const opcoesInsercao = document.createElement('div');
+          opcoesInsercao.className = 'modelo-insercao__opcoes lesao-personalizada__lado';
+          const inserirCartao = document.createElement('button');
+          inserirCartao.type = 'button';
+          inserirCartao.className = 'modelo-insercao__inserir';
+          inserirCartao.textContent = 'Inserir';
+          inserirCartao.setAttribute('aria-label', `Inserir ${item.nome} com o lado escolhido`);
+          opcoesInsercao.append(lado.rotulo,inserirCartao);
+          const opcoes = document.createElement('details');
+          const resumo = document.createElement('summary'); resumo.textContent = 'Opções';
+          const rotuloLado = document.createElement('label');
+          const campoLado = document.createElement('input'); campoLado.type = 'checkbox';
+          campoLado.checked = registro.tem_seletor_lado === true;
+          campoLado.setAttribute('aria-label', `Mostrar seletor de lado para ${item.nome}`);
+          rotuloLado.append(campoLado,' Seletor de lado');
+          opcoesInsercao.hidden = !campoLado.checked;
+          botao.append(miniatura, rotulo);
+          botao.onclick = inserirCartao.onclick = () => inserir({...item,lado:opcoesInsercao.hidden ? undefined : lado.seletor.value});
+          campoLado.onchange = async () => {
+            const ativo = campoLado.checked;
+            campoLado.disabled = true;
+            avisoBiblioteca.textContent = '';
+            try {
+              if (simulada()) {
+                const atualizadas = locais(id).map(entrada => entrada.id === registro.id ? {...entrada,tem_seletor_lado:ativo} : entrada);
+                localStorage.setItem(chave(id),JSON.stringify(atualizadas));
+              } else {
+                const { error } = await cliente().from('lesoes_personalizadas')
+                  .update({tem_seletor_lado:ativo}).eq('id',registro.id).eq('user_id',id);
+                if (error) throw error;
+              }
+              if (conta === id) opcoesInsercao.hidden = !ativo;
+            } catch {
+              campoLado.checked = !ativo;
+              if (conta === id) avisoBiblioteca.textContent = 'Não foi possível salvar o seletor de lado.';
+            } finally { campoLado.disabled = false; }
+          };
+          const excluir = document.createElement('button');
+          excluir.type = 'button'; excluir.className = 'lesao-personalizada__remover'; excluir.textContent = 'Remover';
           excluir.setAttribute('aria-label', 'Remover ' + item.nome + ' das lesões personalizadas');
           excluir.onclick = async () => {
             if (!confirm('Remover esta imagem das Lesões personalizadas?')) return;
@@ -858,11 +929,14 @@
                 if (error) throw error;
               }
               await listar(id);
-            } catch { status.textContent = 'Não foi possível remover a imagem.'; excluir.disabled = false; }
+            } catch { if (conta === id) avisoBiblioteca.textContent = 'Não foi possível remover a imagem.'; excluir.disabled = false; }
           };
-          cartao.append(botao, excluir); lista.append(cartao);
+          opcoes.append(resumo,rotuloLado,excluir);
+          cartao.append(botao,opcoesInsercao,opcoes); cartoes.append(cartao);
         });
-      } catch { if (conta === id) status.textContent = 'Não foi possível carregar as lesões personalizadas.'; }
+        limparCartoes();
+        lista.insertBefore(cartoes, cartaoLigamento);
+      } catch { if (conta === id) avisoBiblioteca.textContent = 'Não foi possível carregar as lesões personalizadas.'; }
     }
     async function salvarImagemAtual() {
       if (!conta) { status.textContent = 'Entre na sua conta para guardar uma lesão personalizada.'; return; }
@@ -871,7 +945,10 @@
       gravando = true;
       try {
         const {item,largura,altura} = lerModelo();
-        const registro = { id: crypto.randomUUID(), nome: item.nome, imagem: item.modelo, proporcao: Number(item.proporcao) };
+        const registro = {
+          id:crypto.randomUUID(), nome:item.nome, imagem:item.modelo,
+          proporcao:Number(item.proporcao), tem_seletor_lado:usarLado.checked
+        };
         if (simulada()) localStorage.setItem(chave(id), JSON.stringify([...locais(id), registro]));
         else {
           const { error } = await cliente().from('lesoes_personalizadas').insert({ ...registro, user_id: id });
@@ -887,15 +964,112 @@
     }
     guardar.onclick = () => executarComImagemPronta(salvarImagemAtual);
     function carregarConta(perfil) {
+      atualizarConsultaAdministrativa(perfil);
       if (conta === perfil?.user_id) return;
       definirBorracha(false); limparHistoricoImagem();
+      reiniciarLado(); avisoBiblioteca.textContent = '';
       conta = perfil?.user_id; sequencia++; campo.value = ''; opcoes.hidden = true; original = null; fonteInteligente = null; fonteOriginal = null;
       recorteManual = false; origemX = origemY = 0;
-      previa.removeAttribute('src'); fecharInteligente(); lista.replaceChildren();
+      previa.removeAttribute('src'); fecharInteligente(); limparCartoes();
       if (conta) listar(conta);
     }
     carregarConta(window.endomapaMedico);
     window.addEventListener('endomapa:perfil-carregado', e => carregarConta(e.detail));
+  }
+
+  function prepararConsultaAdministrativa(destino) {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'botao botao--secundario';
+    botao.dataset.abrirLesoesUsuarios = '';
+    botao.textContent = 'Lesões dos usuários';
+    botao.setAttribute('aria-haspopup', 'dialog');
+    botao.hidden = true;
+    destino.append(botao);
+
+    const janela = document.createElement('dialog');
+    janela.dataset.lesoesUsuarios = '';
+    janela.setAttribute('aria-labelledby', 'titulo-lesoes-usuarios');
+    janela.innerHTML = `
+      <header class="imagens-editor__cabecalho">
+        <h2 id="titulo-lesoes-usuarios">Lesões dos usuários</h2>
+        <button type="button" data-fechar>Fechar</button>
+      </header>
+      <p role="status"></p>
+      <div class="lesoes-usuarios__lista"></div>
+      <button type="button" data-mais hidden>Carregar mais</button>
+    `;
+    document.body.append(janela);
+    const lista = janela.querySelector('.lesoes-usuarios__lista');
+    const estado = janela.querySelector('[role="status"]');
+    const mais = janela.querySelector('[data-mais]');
+    const tamanhoDaPagina = 12;
+    let conta = null, ultimoId = null, sessao = 0;
+
+    async function carregar() {
+      const requisicao = sessao;
+      mais.disabled = true;
+      estado.textContent = 'Carregando lesões…';
+      try {
+        let consulta = window.endomapaSupabase.from('lesoes_personalizadas')
+          .select('id,nome,imagem,proporcao').order('id').limit(tamanhoDaPagina + 1);
+        if (ultimoId) consulta = consulta.gt('id', ultimoId);
+        const { data, error } = await consulta;
+        if (requisicao !== sessao || !janela.open) return;
+        if (error) throw error;
+        const pagina = data.slice(0, tamanhoDaPagina);
+        for (const registro of pagina) {
+          const item = modelo(registro.imagem, registro.nome, registro.proporcao);
+          if (!item) continue;
+          const cartao = document.createElement('details');
+          const titulo = document.createElement('summary');
+          const imagem = document.createElement('img');
+          titulo.textContent = item.nome;
+          imagem.alt = item.nome;
+          imagem.src = item.modelo;
+          imagem.loading = 'lazy';
+          cartao.append(titulo, imagem);
+          lista.append(cartao);
+        }
+        ultimoId = pagina.at(-1)?.id ?? ultimoId;
+        mais.textContent = 'Carregar mais';
+        mais.hidden = data.length <= tamanhoDaPagina;
+        estado.textContent = lista.childElementCount ? '' : 'Nenhuma lesão personalizada disponível.';
+      } catch {
+        if (requisicao !== sessao) return;
+        estado.textContent = 'Não foi possível carregar as lesões.';
+        mais.textContent = 'Tentar novamente';
+        mais.hidden = false;
+      } finally {
+        if (requisicao === sessao) mais.disabled = false;
+      }
+    }
+
+    function limparConsulta() {
+      sessao++;
+      ultimoId = null;
+      lista.replaceChildren();
+      estado.textContent = '';
+      mais.hidden = true;
+    }
+
+    botao.onclick = () => {
+      if (!conta || janela.open) return;
+      limparConsulta();
+      janela.showModal();
+      carregar();
+    };
+    janela.querySelector('[data-fechar]').onclick = () => janela.close();
+    janela.addEventListener('close', () => { if (!janela.open) limparConsulta(); });
+    mais.onclick = carregar;
+    return perfil => {
+      const autorizado = perfil?.pode_consultar_lesoes_personalizadas === true ? perfil.user_id : null;
+      if (conta === autorizado) return;
+      conta = autorizado;
+      botao.hidden = !conta;
+      if (janela.open) janela.close();
+      limparConsulta();
+    };
   }
   window.endocartaImagensEditor = { iniciar, modelo, imagemValida };
 })();
