@@ -4,6 +4,7 @@
   const tipos = Object.keys(nomes);
   const escalaMin = .25, escalaMax = 3;
   const estados = new Map(), areas = new Map();
+  const zonasProtegidas = new WeakMap();
   let dono = null, escolha = null, bloqueado = false, cancelarLesao = null, ocupado = () => false;
   let preferencias = null, fila = Promise.resolve(), revisao = 0;
   const painel = document.querySelector('[data-identidade-preferencias]');
@@ -147,12 +148,21 @@
   window.endocartaIdentidade={
     permitido, carregarPreferencias, preencherNovo, configurar(fn,ocupada){cancelarLesao=fn;ocupado=ocupada;}, desselecionar:limparEscolha,
     bloquear(v){bloqueado=Boolean(v);if(bloqueado)limparEscolha();for(const a of areas.values())a.camada.classList.toggle('identidade-bloqueada',bloqueado);},
-    ocultar(canvas,tipo){const item=areas.get(vistaDe(canvas))?.itens.get(tipo);if(item){item.botao.hidden=true;if(item.alca)item.alca.hidden=true;}},
+    zonaProtegida(canvas){return zonasProtegidas.get(canvas);},
+    ocultar(canvas,tipo){if(tipo==='assinatura')zonasProtegidas.delete(canvas);const item=areas.get(vistaDe(canvas))?.itens.get(tipo);if(item){item.botao.hidden=true;if(item.alca)item.alca.hidden=true;}},
     transformar(canvas,ctx,tipo,rect,W=canvas.width,H=canvas.height,estadoExportado){
-      if(!permitido())return;
-      const vista=vistaDe(canvas),estado=vista?dados(vista,tipo):estadoExportado;
+      const vista=vistaDe(canvas),estado=permitido()?(vista?dados(vista,tipo):estadoExportado):undefined;
       const g=geometria(rect,W,H,estado,tipo);
-      if(vista)registrar(canvas,tipo,rect,W,H,g);
+      if(tipo==='assinatura'||tipo==='endocarta'){
+        const margem=6;
+        const zona={x:g.x-margem,y:g.y-margem,w:g.w+2*margem,h:g.h+2*margem};
+        if(ctx.canvas===canvas)zonasProtegidas.set(canvas,{x:zona.x/W,y:zona.y/H,w:zona.w/W,h:zona.h/H});
+        ctx.save();
+        ctx.fillStyle='#fff';
+        ctx.fillRect(zona.x,zona.y,zona.w,zona.h);
+        ctx.restore();
+      }
+      if(vista&&permitido())registrar(canvas,tipo,rect,W,H,g);
       if(!estado)return;
       ctx.translate(g.x,g.y);ctx.scale(g.escala,g.escala);ctx.translate(-rect.x,-rect.y);
     },

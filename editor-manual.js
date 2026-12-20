@@ -65,6 +65,12 @@
   const ehVistaSagital = vista => vista === "sagital" || vista === vistaFalha;
   const ehVistaAbdominal = vista => vista === 'parede-abdominal' || vista === 'ceco-apendice-ileo-diafragma';
   const mapasManuais = Array.from(document.querySelectorAll("[data-mapa-editor]"));
+  function zonasDeIdentificacao(mapa, camadaDoDesenho) {
+    return [...mapa.querySelectorAll('[data-assinatura-manual], [data-contatos-endomapa]')]
+      .filter(canvas => !canvas.hidden && canvas.parentElement === camadaDoDesenho.parentElement)
+      .map(canvas => window.endocartaIdentidade?.zonaProtegida(canvas))
+      .filter(Boolean);
+  }
   // A ordem do documento também vale para navegação por teclado e leitura da tela.
   const painelSagital = document.querySelector('[data-vista-manual="sagital"]');
   if (painelSagital) painelSagital.parentElement.append(painelSagital);
@@ -660,6 +666,9 @@
         || evento.target.closest('button, input, select, [contenteditable]')) return;
       const area = tela.getBoundingClientRect();
       const posicao = ponto(evento);
+      if (zonasDeIdentificacao(mapa, tela).some(z =>
+        posicao[0] >= z.x && posicao[0] <= z.x + z.w &&
+        posicao[1] >= z.y && posicao[1] <= z.y + z.h)) return;
       const alvo = tracoNoPonto(posicao, area);
       if (alvo) pressionado = { id: evento.pointerId, alvo, posicao };
     }, true);
@@ -805,6 +814,11 @@
       traco.pontos.slice(1).forEach(p => ctx.lineTo(p[0] * w, p[1] * h)); ctx.stroke();
     });
     ctx.globalAlpha=1;
+    const mapa = estado.tela.closest('[data-mapa-editor]');
+    for (const z of zonasDeIdentificacao(mapa, estado.tela)) {
+      ctx.clearRect(Math.floor(z.x * w), Math.floor(z.y * h),
+        Math.ceil(z.w * w) + 1, Math.ceil(z.h * h) + 1);
+    }
   }
 
   function fotografarCaneta(camadaDaCaptura = camada) {
@@ -2242,6 +2256,7 @@
   }
 
   function atualizarVisual(lesao) {
+    afastarDaIdentificacao(lesao);
     lesao.querySelector('img').style.opacity = String(opacidadeLesao(lesao.dataset));
     lesao.classList.toggle("lesao-editavel--superficial", lesao.dataset.nome === nomeSuperficial);
     lesao.style.left = `${lesao.dataset.x}%`;
@@ -2253,6 +2268,34 @@
     if(lesao.dataset.nome==='Istmocele')window.endocartaIstmocele.atualizar(lesao);
     if (lesao === selecionada) atualizarAlcasDiretas();
     if (lesao.isConnected && ehAdenomioseSagital(lesao)) atualizarAdenomioseSagital(lesao);
+  }
+
+  function afastarDaIdentificacao(lesao) {
+    const camadaDaLesao = lesao.closest('[data-camada-editor]');
+    const mapa = camadaDaLesao?.closest('[data-mapa-editor]');
+    const largura = camadaDaLesao?.clientWidth;
+    const altura = camadaDaLesao?.clientHeight;
+    if (!mapa || !largura || !altura) return;
+    const zonas = zonasDeIdentificacao(mapa, camadaDaLesao);
+    if (!zonas.length) return;
+    const g = geometriaDaLesao(lesao, largura, altura);
+    const c = Math.abs(Math.cos(g.giro)), s = Math.abs(Math.sin(g.giro));
+    const rx = (g.largura * c + g.altura * s) / 2 / largura;
+    const ry = (g.largura * s + g.altura * c) / 2 / altura;
+    const x = g.x / largura, y = g.y / altura;
+    const livres = (px, py) => zonas.every(z =>
+      px + rx <= z.x || px - rx >= z.x + z.w ||
+      py + ry <= z.y || py - ry >= z.y + z.h);
+    if (livres(x, y)) return;
+    const xs = [x, ...zonas.flatMap(z => [z.x - rx - .002, z.x + z.w + rx + .002])];
+    const ys = [y, ...zonas.flatMap(z => [z.y - ry - .002, z.y + z.h + ry + .002])];
+    const opcoes = xs.flatMap(px => ys.map(py => ({ px, py })))
+      .filter(({ px, py }) => px >= 0 && px <= 1 && py >= 0 && py <= 1 && livres(px, py));
+    const distancia = ({ px, py }) => Math.hypot((px - x) * largura, (py - y) * altura);
+    opcoes.sort((a, b) => distancia(a) - distancia(b));
+    if (!opcoes.length) return;
+    lesao.dataset.x = String(opcoes[0].px * 100);
+    lesao.dataset.y = String(opcoes[0].py * 100);
   }
 
   function atualizarAdenomioseSagital(lesao) {
@@ -2947,8 +2990,7 @@
   }
 
   function finalizarFolha(canvas, vista, assinatura, estadoIdentidade, semContatos = false) {
-    if (!window.endocartaFolhaAbdome.aceita(vista)) return canvas;
-    const folha = window.endocartaFolhaAbdome.compor(canvas);
+    const folha = window.endocartaFolhaAbdome.aceita(vista) ? window.endocartaFolhaAbdome.compor(canvas) : canvas;
     if (assinatura) folha.getContext('2d').drawImage(assinatura, 0, 0, folha.width, folha.height);
     if (!semContatos) desenharContatosEndomapa(folha,estadoIdentidade);
     return folha;
@@ -3017,7 +3059,7 @@
       desenharRotulos(contexto, canvas, lesoes);
       desenharRotulos(contexto, canvas, window.endocartaAnastomoses.capturarRotulos(vista));
       if (caneta) contexto.drawImage(caneta, 0, 0, canvas.width, canvas.height);
-      const finalizar = folha => finalizarFolha(folha, vista, assinatura, identidadeContatos);
+      const finalizar = folha => finalizarFolha(folha, vista, assinatura, identidadeContatos, opcoes.semContatos);
       paginas.push(documento?.compor(canvas, dadosDocumento, vista, finalizar) || finalizar(canvas));
     }
     return juntarMapas(paginas).toDataURL(opcoes.formato, opcoes.qualidade);
@@ -3040,8 +3082,9 @@
       desenharRotulos(canvas.getContext("2d"), canvas, rotulosAnastomoses);
     }
     if (caneta) canvas.getContext("2d").drawImage(caneta, 0, 0, canvas.width, canvas.height);
-    if (!opcoes.semRotulos && documento) canvas = documento.compor(canvas, dadosDocumento, vistaDocumento, c => finalizarFolha(c, vistaDocumento, assinaturaCapturada,opcoes.identidadeContatos));
-    else canvas = finalizarFolha(canvas, vistaDocumento, assinaturaCapturada,opcoes.identidadeContatos);
+    const finalizar = c => finalizarFolha(c, vistaDocumento, assinaturaCapturada, opcoes.identidadeContatos, opcoes.semContatos);
+    if (!opcoes.semRotulos && documento) canvas = documento.compor(canvas, dadosDocumento, vistaDocumento, finalizar);
+    else canvas = finalizar(canvas);
     if (opcoes.fundoBranco) {
       const contexto = canvas.getContext('2d');
       contexto.save(); contexto.globalCompositeOperation = 'destination-over';
@@ -3175,8 +3218,7 @@
     }
     if (orgaos?.lesoesParede && !opcoes.semLesoes) contexto.drawImage(orgaos.lesoesParede, 0, 0, canvas.width, canvas.height);
     if (orgaos?.anotacoesParede) contexto.drawImage(orgaos.anotacoesParede, 0, 0, canvas.width, canvas.height);
-    if (assinatura && !opcoes.folhaAbdome) contexto.drawImage(assinatura, 0, 0, canvas.width, canvas.height);
-    if (!incluirMascaras && !opcoes.folhaAbdome && !opcoes.semContatos) desenharContatosEndomapa(canvas,opcoes.identidadeContatos);
+    if (incluirMascaras && assinatura && !opcoes.folhaAbdome) contexto.drawImage(assinatura, 0, 0, canvas.width, canvas.height);
     const mascaras = [];
     // Uma única tela reutilizada mantém a rasterização nas coordenadas absolutas
     // originais. O resultado guarda somente os recortes alfa, nunca a anatomia.
