@@ -12,7 +12,12 @@
   let id = crypto.randomUUID(), versao = 0, ocupado = false, salvo = '';
   let paginas = 0, lista = [], dia = [], leitura = 0;
   const textoData = valor => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(valor));
-  const conteudo = montagem => Boolean(montagem.tamanhosOrgaos) || Object.values(montagem.vistas).some(v => v.lesoes.length || v.tracos.length || v.tubas || v.trajetoUreteres || v.parede || v.utero?.visualizacao === "fechado" || Object.values(v.ovarios || {}).some(p => p.x || p.y)) || Object.values(montagem.documento?.textos || {}).some(textos => textos.length) || Boolean(montagem.documento?.cabecalho.ativo) || Boolean(montagem.documento?.cabecalho.campos.length);
+  const conteudo = montagem => Boolean(montagem.tamanhosOrgaos) || Object.values(montagem.vistas).some(v => v.lesoes.length || v.tracos.length || v.tubas || v.trajetoUreteres || v.parede || v.utero?.visualizacao === "fechado" || Object.values(v.ovarios || {}).some(p => p.x || p.y)) || Object.values(montagem.documento?.textos || {}).some(textos => textos.length) || cabecalhoAlterado(montagem.documento?.cabecalho);
+  function cabecalhoAlterado(cabecalho) {
+    if (!cabecalho?.campos.length) return false;
+    const camposPadrao = window.endocartaPreferenciasMapas?.cabecalho().campos || [];
+    return JSON.stringify(cabecalho.campos) !== JSON.stringify(camposPadrao);
+  }
   const capturar = () => ({ titulo: titulo.value.trim() || 'Mapa sem título', montagem: editor.capturar() });
   const chave = dados => JSON.stringify({ titulo: dados.titulo, montagem: dados.montagem });
   function alterado() { const atual = capturar(); return salvo ? chave(atual) !== salvo : conteudo(atual.montagem) || Boolean(titulo.value.trim()); }
@@ -69,6 +74,10 @@
     for(const chave of ['escolha','ativa','especial','especialSagital','especialCoronal','hidrosalpinge','histerectomia'])if(atual[chave]!==undefined)limpa[chave]=atual[chave];
     limpa.escalaCinza=window.endomapaMedico?.configuracoes?.cor_mapa==='cinza';
     limpa.transparenciaCinza=window.endomapaMedico?.configuracoes?.transparencia_cinza??0;
+    const preferencias = window.endocartaPreferenciasMapas?.dados();
+    if (preferencias?.vista) { limpa.escolha = preferencias.vista; limpa.ativa = preferencias.vista === 'sagital' ? 'sagital' : 'coronal'; }
+    Object.values(limpa.vistas).forEach(vista => { delete vista.lados; });
+    if (limpa.documento && preferencias?.cabecalho) limpa.documento.cabecalho = window.endocartaPreferenciasMapas.cabecalho();
     window.endocartaIdentidade?.preencherNovo(limpa);
     editor.restaurar(limpa); id = crypto.randomUUID(); versao = 0; salvo = ''; titulo.value = '';
     mensagem('Novo mapa iniciado. Monte e salve quando desejar.');

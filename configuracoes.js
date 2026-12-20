@@ -98,6 +98,7 @@
    saved=validar(saved);await Promise.all([carregarImagem(saved.logo_png),carregarImagem(saved.assinatura_png),fontes.carregar(saved),fontes.carregar({...saved,registros_fonte:saved.nome_fonte})]);if(perfil.user_id!==user)throw Error('A conta mudou. Reabra as configurações.');
    perfil={...perfil,assinatura:saved.assinatura,configuracoes:preferencias(saved)};window.endomapaMedico=perfil;window.dispatchEvent(new CustomEvent('endomapa:perfil-carregado',{detail:perfil}));aplicarPadrao();rascunho=saved;mensagem('Alterações salvas. Seus próximos mapas usarão estas configurações.');
    gravarSlot();try{if(window.ENDOMAPA_SUPABASE?.projectUrl==="simulado"||adapter)localStorage.setItem(chaveServicos(),JSON.stringify({slots:servicos,ativo:servicoAtivo}));else {const {error}=await window.endomapaSupabase.rpc("salvar_servicos_editor",{p_servicos:servicos,p_ativo:servicoAtivo});if(error)throw error;perfil.preferenciasEditor={...perfil.preferenciasEditor,servicos,servico_ativo:servicoAtivo};}}catch{mensagem("Logo ativa salva, mas não foi possível guardar os outros serviços. Tente salvar novamente.",true);return;}
+   await window.endocartaPreferenciasMapas?.salvar();
    salvo=true;
   }catch(err){mensagem(err.message||'Não foi possível salvar. Tente novamente.',true)}finally{bloquear(false);if(salvo)fechar()}
  };

@@ -8,7 +8,7 @@
       content="Monte mapas anatômicos manualmente no Endocarta."
     />
     <title>Área de trabalho | Endocarta</title>
-    <link rel="stylesheet" href="styles.css?v=trajeto-ureteres-20261216" />
+    <link rel="stylesheet" href="styles.css?v=edicao-direta-20261219" />
     <link rel="stylesheet" href="tubas/editor.css?v=utero-20261112" />
     <link rel="stylesheet" href="painel-adesao.css?v=20261116-numeros">
     <link rel="stylesheet" href="parede-abdominal.css?v=20261101-cor-lupa">
@@ -51,7 +51,42 @@
 @media(max-width:999px){.editor-manual:has([data-menu-especial][open]) .documento-ajustes{visibility:hidden;pointer-events:none}}
 </style>
 <style>.opcoes-vistas,.opcao-vista--especiais{min-width:0;max-width:100%;box-sizing:border-box}.vista-manual{min-width:0;overflow-wrap:anywhere}</style>
-</head>
+<style>
+ .editor-manual__area { grid-template-columns:minmax(0,1fr) }
+ .editor-manual__area.vistas-lado-a-lado { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start }
+ .vistas-lado-a-lado > :not([data-vista-manual]) { grid-column:1/-1 }
+ .vistas-lado-a-lado > [data-vista-manual] { padding:6px }
+ .vistas-lado-a-lado .mapa-editor__desenho { margin-top:var(--ajuste-topo-mapa,0px) }
+ .mapa-editor__desenho { touch-action:manipulation }
+ .caneta-curva-guia .caneta-curva-ponto { width:10px; height:10px; font-size:0; background:#f5f2e9 }
+ .caneta-edicao-guia .caneta-edicao-alca { width:22px; height:22px; font-size:11px }
+ [data-destino-lesao] { display:grid; gap:8px }
+ [data-destino-lesao][hidden] { display:none }
+ [data-imagens-editor] { width:min(980px,calc(100% - 12px)); max-width:none; max-height:calc(100dvh - 12px); box-sizing:border-box; margin:auto; padding:clamp(10px,2.5vw,20px); overflow-y:auto; background:#101610; color:#f5f2e9; border:1px solid #acbb8d; border-radius:14px }
+ [data-imagens-editor]::backdrop { background:#000a }
+ [data-imagens-editor] > *, [data-previa-imagem] > * { min-width:0 }
+ [data-imagens-editor] label { display:block; margin-block:8px; overflow-wrap:anywhere }
+ [data-imagens-editor] input:not([type=checkbox]) { display:block; width:100%; min-width:0; max-width:100%; box-sizing:border-box }
+ [data-previa-imagem] { min-width:0 }
+ .imagens-editor__cabecalho { display:flex; align-items:center; justify-content:space-between; gap:8px }
+ .imagens-editor__cabecalho h2 { margin:0 }
+ [data-imagens-editor] > [role="status"] { position:sticky; top:0; z-index:1; margin:4px 0 8px; padding:6px 0; background:#101610; color:#d3dfbd; pointer-events:none }
+ [data-imagens-editor] > [role="status"]:empty { display:none }
+ [data-imagens-editor] img { display:block; width:100%; height:auto; background:repeating-conic-gradient(#dedede 0% 25%, #fff 0% 50%) 0 0 / 16px 16px }
+ [data-area-imagem] { position:relative; width:min(100%, calc(min(66dvh,660px) * var(--proporcao-previa, 1))); margin:8px auto }
+ .imagem-editor--borracha > img { visibility:hidden }
+ [data-borracha-suave-tela] { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair; background:repeating-conic-gradient(#dedede 0% 25%, #fff 0% 50%) 0 0 / 16px 16px }
+ [data-borracha-suave-cursor] { position:absolute; z-index:1; transform:translate(-50%,-50%); border:1px solid #fff; border-radius:50%; box-shadow:0 0 0 1px #102518; pointer-events:none }
+ [data-borracha-suave-acoes] { margin-block:8px }
+ [data-borracha-suave-tela][hidden], [data-borracha-suave-cursor][hidden], [data-borracha-suave-acoes][hidden] { display:none }
+ [data-recorte-em-andamento] { position:absolute; z-index:1; inset:50% auto auto 50%; transform:translate(-50%,-50%); width:min(17rem,calc(100vw - 64px)); box-sizing:border-box; padding:12px; text-align:center; background:#101610; color:#f5f2e9; border:1px solid #acbb8d; border-radius:10px; pointer-events:none }
+ [data-recorte-em-andamento] span { display:block; margin-top:4px; font-size:.85rem }
+ [data-contorno-tela] { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair }
+ [data-contorno-acoes], [data-recorte-inteligente-acoes], .imagens-editor__acoes { display:flex; flex-wrap:wrap; gap:8px; margin-block:8px }
+ [data-recorte-inteligente-acoes][hidden], [data-contorno-acoes][hidden], [data-contorno-tela][hidden] { display:none }
+ [data-imagens-editor] button, [data-imagens-editor] input, [data-destino-lesao] select { min-height:44px }
+ [data-imagens-editor] button { max-width:100%; min-width:0; padding:6px 10px; white-space:normal; overflow-wrap:anywhere; border-radius:8px }
+ </style></head>
   <body class="autenticacao-pendente">
 <svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none"><defs><filter id="cor-v3-unicorno-direito" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.0671 -0.2618 0.1947 0 0 0.2757 0.5661 0.1581 0 0 0.2908 -0.2538 0.9629 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-unicorno-comunicante" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.173 -0.5337 0.3607 0 0 0.233 0.5464 0.2206 0 0 0.2037 -0.1909 0.9872 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.0108 -0.1301 0.1192 0 0 0.1195 0.8097 0.0708 0 0 0.1097 -0.1467 1.0369 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-septo-completo" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="0.9339 0.0503 0.0158 0 0 -0.0178 1.0462 -0.0284 0 0 -0.0132 0.0413 0.9718 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-septo-parcial" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.0033 -0.34 0.3367 0 0 0.2466 0.5152 0.2383 0 0 0.2138 -0.1084 0.8947 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-obstrucao-direita" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="0.9651 0.008 0.0268 0 0 0.0608 0.9536 -0.0144 0 0 0.0767 -0.0914 1.0147 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-obstrucao-esquerda" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="0.9615 0.0383 0.0002 0 0 -0.0069 1.0501 -0.0432 0 0 -0.0195 0.0573 0.9622 0 0 0 0 0 1 0"/></filter></defs></svg>
 
@@ -427,6 +462,7 @@
           <label class="opcao-vista">Coronal <input type="radio" name="vistas-editor" value="coronal" /></label>
           <label class="opcao-vista">Sagital <input type="radio" name="vistas-editor" value="sagital" /></label>
           <label class="opcao-vista">Ambas <input type="radio" name="vistas-editor" value="ambas" checked /></label>
+          <label class="opcao-vista" data-opcao-lado-a-lado>Ver lado a lado <input type="checkbox" data-lado-a-lado-editor checked /></label>
           <div class="opcao-vista opcao-vista--especiais">
             <label class="opcao-vista__titulo">Mapas especiais <input type="radio" name="vistas-editor" value="especiais" aria-controls="mapa-especial-menu" /></label>
             <span class="rotulo-mapa-especial" id="rotulo-menu-especial">Selecione o mapa</span>
@@ -467,6 +503,9 @@
       </header>
 
       <section class="biblioteca-lesoes" aria-labelledby="titulo-biblioteca">
+ <label data-destino-lesao hidden>Adicionar lesão ou imagem ao mapa
+   <select aria-label="Mapa de destino"></select>
+ </label>
         <h2 class="secao-dados__titulo" id="titulo-biblioteca">Lesões disponíveis</h2><button class="botao botao--secundario" type="button" data-alternar-anotacoes aria-pressed="false">Com legenda</button>
         <div class="biblioteca-lesoes__lista">
           <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/endometriose-isolada-referencia-transparente.png" data-nome="Ligamento uterossacro" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="65">
@@ -595,35 +634,42 @@
           </button>
           </div>
           <div class="par-intestinal" role="group" aria-label="Ader&ecirc;ncias 1">
-            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-1-marrom-escuro.png?v=b54e5f4d" data-nome="Aderências 1" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="75">
+            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-1-marrom-escuro.png?v=b54e5f4d" data-nome="Aderências 1" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="75" data-tamanho-minimo="1">
             <img loading="lazy" src="assets/lesoes/aderencia-1-marrom-escuro.png?v=b54e5f4d" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderências 1</span>
           </button>
-            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-tracos-1.png" data-nome="Aderência em traços 1" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="75">
+            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-tracos-1.png" data-nome="Aderência em traços 1" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="75" data-tamanho-minimo="1">
             <img loading="lazy" src="assets/lesoes/aderencia-tracos-1.png" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderência em traços 1</span>
           </button>
           </div>
           <div class="par-intestinal" role="group" aria-label="Ader&ecirc;ncias 2">
-            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-2-marrom-escuro.png?v=605beae8" data-nome="Aderência 2" data-proporcao="0.9624413145539906" data-sem-recorte="true" data-tamanho-inicial="80">
+            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-2-marrom-escuro.png?v=605beae8" data-nome="Aderência 2" data-proporcao="0.9624413145539906" data-sem-recorte="true" data-tamanho-inicial="80" data-tamanho-minimo="1">
             <img loading="lazy" src="assets/lesoes/aderencia-2-marrom-escuro.png?v=605beae8" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderência 2</span>
           </button>
-            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-tracos-2.png" data-nome="Aderência em traços 2" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="80">
+            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-tracos-2.png" data-nome="Aderência em traços 2" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="80" data-tamanho-minimo="1">
             <img loading="lazy" src="assets/lesoes/aderencia-tracos-2.png" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderência em traços 2</span>
           </button>
           </div>
           <div class="par-intestinal" role="group" aria-label="Ader&ecirc;ncias 3">
-            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-3-marrom-escuro.png?v=bba75ab6" data-nome="Aderência 3" data-proporcao="0.9624413145539906" data-sem-recorte="true" data-tamanho-inicial="70">
+            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-3-marrom-escuro.png?v=bba75ab6" data-nome="Aderência 3" data-proporcao="0.9624413145539906" data-sem-recorte="true" data-tamanho-inicial="70" data-tamanho-minimo="1">
             <img loading="lazy" src="assets/lesoes/aderencia-3-marrom-escuro.png?v=bba75ab6" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderência 3</span>
           </button>
-            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-tracos-3.png" data-nome="Aderência em traços 3" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="70">
+            <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-tracos-3.png" data-nome="Aderência em traços 3" data-proporcao="1" data-sem-recorte="true" data-tamanho-inicial="70" data-tamanho-minimo="1">
             <img loading="lazy" src="assets/lesoes/aderencia-tracos-3.png" alt="" style="object-fit: contain; border-radius: 0" />
             <span>Aderência em traços 3</span>
           </button>
           </div>
+          <button class="modelo-lesao" type="button" data-modelo="assets/lesoes/aderencia-vesicouterina-entrelacada-v11.png"
+            data-nome="Aderência vésico uterina" data-proporcao="1.5052631578947369" data-sem-recorte="true"
+            data-tamanho-inicial="101.19595216191352" data-tamanho-minimo="1" data-x-inicial="46.8721251149954" data-y-inicial="40.87767795438839"
+            data-vista-inicial="sagital" data-aderencia-vesicouterina="entrelacada">
+            <img loading="lazy" src="assets/lesoes/aderencia-vesicouterina-entrelacada-v11.png" alt="" style="object-fit:contain;background:#fff">
+            <span>Aderência vésico uterina</span>
+          </button>
         </div>
         <p class="mensagem-formulario" data-mensagem-editor>Toque em um modelo para acrescentá-lo ao mapa.</p>
       </section>
@@ -1128,7 +1174,7 @@
     <script src="supabase-config.js?v=endocarta-c272b9047729"></script>
     <script src="contador-exportacoes.js?v=20261125-copiar"></script>
     <script src="painel-adesao.js?v=privacidade-20261118"></script>
-    <script src="assinatura-imagem.js?v=20261205-v5"></script><script src="configuracoes.js?v=identificacao-paciente-20261218"></script>
+    <script src="assinatura-imagem.js?v=20261205-v5"></script><script src="configuracoes.js?v=personalizacao-v17"></script><script src="preferencias-mapas.js?v=lado-a-lado"></script>
     <script src="identidade-editavel.js?v=posicoes-20261206"></script><script src="mullerianas-menu.js?v=20261201"></script><script src="histerectomias.js?v=histerectomias-20261110"></script><script src="prototipo.js?v=atalhos-pdf-20261215"></script>
     <link rel="stylesheet" href="utero-coronal.css?v=utero-20261112" />
     <script src="assets/vendor/jspdf-4.2.1.umd.min.js"></script>
@@ -1144,7 +1190,7 @@
       <script src="utero-editor.js?v=ajustes-uterinos-20261218"></script>
       <script src="mapa-visual.js?v=20260803-adenomiose3"></script>
       <script src="pdf-manual.js?v=paisagem-20261206"></script>
-      <script src="editor-documento.js?v=atalhos-pdf-20261215"></script>
+      <script src="editor-documento.js?v=caixa-de-selecao"></script>
       <script src="tubas/modelos.js?v=histerectomia-tubas-20261213"></script>
       <script src="tubas/hidrosalpinge.js?v=utero-20261112"></script>
       <script src="tubas/obstrucao.js?v=utero-20261112"></script>
@@ -1164,7 +1210,7 @@
       <script src="mioma-submucoso.js?v=miomas-20261207"></script>
       <script src="tamanho-orgaos.js?v=movimentos-20261214"></script>
       <script src="manto-serosa.js?v=imagens-publicadas-20261218"></script>
-      <script src="editor-manual.js?v=identificacao-paciente-20261218"></script>
+      <script src="imagens-editor.js?v=resolucao-na-importacao"></script><script src="editor-manual.js?v=concluir-curva-no-mapa"></script>
       <script src="historico-manual.js?v=mapas-associados-20261217"></script>
       <script src="ordem-lesoes.js?v=ordem-lesoes-20261118"></script>
       <script src="personalizar-editor.js?v=medidas-20261206"></script>

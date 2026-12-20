@@ -92,7 +92,7 @@ function atualizarLadosDosMapas() {
 }
 
 window.endomapaLados = {
-  ativo: vista => ladosPorVista[vista] ?? (perfilDosLados ? perfilDosLados.indicar_lados_mapas === true : undefined),
+  ativo: vista => ladosPorVista[vista] ?? window.endocartaPreferenciasMapas?.dados().lados ?? (perfilDosLados ? perfilDosLados.indicar_lados_mapas === true : undefined),
   restaurar: valores => { ladosPorVista = { ...valores }; atualizarLadosDosMapas(); },
 };
 

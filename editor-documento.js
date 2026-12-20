@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  window.endomapaCriarDocumento = function (mapas, ativar) {
+  window.endomapaCriarDocumento = function (mapas, ativar, {direcoesDaCaixa,girarVetor,fatoresDaCaixa}) {
     const copiar = valor => JSON.parse(JSON.stringify(valor));
     const limite = (n, max) => Math.max(0, Math.min(max, n));
     const vistas = {};
@@ -115,13 +115,105 @@
       barra.dataset.textosVista = id; barra.hidden = id !== 'coronal'; controles.before(barra);
       const desenho = mapa.querySelector('.mapa-editor__desenho');
       const camada = document.createElement('div'); camada.className = 'documento-camada'; desenho.append(camada);
+      const alcas = document.createElement('div');
+      alcas.className = 'alcas-lesao alcas-texto';
+      alcas.hidden = true;
+      desenho.append(alcas);
+      const contorno = document.createElement('span');
+      contorno.className = 'contorno-selecao';
+      alcas.append(contorno);
       const estado = vistas[id] = { textos: [], previa, camada, selecionado: null, barra };
       const edicao = barra.querySelector('[data-edicao-texto]');
       const campo = barra.querySelector('textarea');
       function selecionar(item, navegar = true) {
-        if(navegar)ativar(id); estado.selecionado = item; edicao.hidden = !item;
+        if (navegar) {
+          ativar(id);
+          Object.values(vistas).forEach(v => { if (v !== estado) v.selecionar(null,false); });
+        }
+        estado.selecionado = item; edicao.hidden = !item;
         if (item) campo.value = item.texto;
+        atualizarAlcas();
       }
+      function atualizarBotao(botao,item) {
+        const imagem = botao.firstChild;
+        botao.style.width = `${imagem.width*(item.escalaX ?? 1)/1086*100}%`;
+        botao.style.height = `${imagem.height*(item.escalaY ?? 1)/1448*100}%`;
+        botao.style.left = `${item.x}%`;
+        botao.style.top = `${item.y}%`;
+        botao.style.transform = `rotate(${item.giro ?? 0}rad)`;
+      }
+      function atualizarAlcas() {
+        const item = estado.selecionado;
+        const alvo = [...camada.children].find(b => itensDosBotoes.get(b) === item);
+        alcas.hidden = !alvo;
+        if (!alvo || !desenho.clientWidth || !desenho.clientHeight) return;
+        const w = alvo.offsetWidth, h = alvo.offsetHeight, a = item.giro ?? 0;
+        const cx = desenho.clientWidth*item.x/100+w/2, cy = desenho.clientHeight*item.y/100+h/2;
+        contorno.style.cssText = `left:${cx}px;top:${cy}px;width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${a}rad)`;
+        for (const botao of alcas.querySelectorAll('button')) {
+          const direcao = direcoesDaCaixa.find(([d]) => d === botao.dataset.direcao);
+          const [dx,dy] = direcao ? girarVetor(direcao[1]*Math.max(26,w/2),direcao[2]*Math.max(26,h/2),a)
+            : girarVetor(0,-Math.max(26,h/2)-28,a);
+          botao.style.left = `${Math.max(13,Math.min(desenho.clientWidth-13,cx+dx))}px`;
+          botao.style.top = `${Math.max(13,Math.min(desenho.clientHeight-13,cy+dy))}px`;
+        }
+      }
+      function iniciarAjuste(evento,direcao) {
+        const item = estado.selecionado;
+        const alvo = [...camada.children].find(b => itensDosBotoes.get(b) === item);
+        if (!alvo || evento.button !== 0 || !evento.isPrimary) return;
+        evento.preventDefault(); evento.stopPropagation();
+        const botao = evento.currentTarget, ponteiro = evento.pointerId;
+        const area = desenho.getBoundingClientRect();
+        const w = alvo.offsetWidth, h = alvo.offsetHeight, a = item.giro ?? 0;
+        const escalaX = item.escalaX ?? 1, escalaY = item.escalaY ?? 1;
+        const cx = area.width*item.x/100+w/2, cy = area.height*item.y/100+h/2;
+        const x = evento.clientX, y = evento.clientY;
+        const angulo = (px,py) => Math.atan2(py-area.top-cy,px-area.left-cx);
+        botao.setPointerCapture(ponteiro);
+        const mover = e => {
+          if (e.pointerId !== ponteiro || estado.selecionado !== item) return;
+          if (!direcao) {
+            item.giro = (a+angulo(e.clientX,e.clientY)-angulo(x,y)) % (2*Math.PI);
+          } else {
+            const [,sx,sy] = direcao;
+            const [dx,dy] = girarVetor(e.clientX-x,e.clientY-y,-a);
+            let [fx,fy] = fatoresDaCaixa(dx,dy,sx,sy,w,h,e.shiftKey);
+            const maxX = Math.min(4/escalaX,2*Math.min(cx,area.width-cx)/w);
+            const maxY = Math.min(4/escalaY,2*Math.min(cy,area.height-cy)/h);
+            if (e.shiftKey) {
+              fx = fy = Math.min(maxX,maxY,Math.max(.25/escalaX,.25/escalaY,fx));
+            } else {
+              fx = Math.min(maxX,Math.max(.25/escalaX,fx));
+              fy = Math.min(maxY,Math.max(.25/escalaY,fy));
+            }
+            item.escalaX = Math.max(.001,escalaX*fx); item.escalaY = Math.max(.001,escalaY*fy);
+            item.x = Math.max(0,(cx-w*fx/2)/area.width*100);
+            item.y = Math.max(0,(cy-h*fy/2)/area.height*100);
+          }
+          atualizarBotao(alvo,item); atualizarAlcas();
+        };
+        const terminar = e => {
+          if (e.pointerId !== ponteiro) return;
+          botao.removeEventListener('pointermove',mover);
+          botao.removeEventListener('lostpointercapture',terminar);
+        };
+        botao.addEventListener('pointermove',mover);
+        botao.addEventListener('lostpointercapture',terminar);
+      }
+      for (const direcao of [null,...direcoesDaCaixa]) {
+        const botao = document.createElement('button');
+        botao.type = 'button';
+        const nome = direcao ? 'Redimensionar texto pelo '+direcao[3] : 'Girar texto';
+        botao.setAttribute('aria-label',nome); botao.title = nome;
+        const icone = document.createElement('span');
+        icone.setAttribute('aria-hidden','true');
+        if (direcao) botao.dataset.direcao = direcao[0]; else icone.textContent = '↻';
+        botao.append(icone);
+        botao.onpointerdown = e => iniciarAjuste(e,direcao);
+        alcas.append(botao);
+      }
+      estado.atualizarAlcas = atualizarAlcas;
       estado.selecionar = selecionar;
       barra.querySelector('[data-adicionar-texto]').onclick = () => {
         if (estado.textos.length >= 50) return;
@@ -134,14 +226,13 @@
         itensDosBotoes.set(botao, item);
         botao.setAttribute('aria-label', item.texto || 'Caixa de texto vazia');
         const imagem = imagemTexto(item.texto || 'Digite seu texto', estiloTexto(id));
-        botao.append(imagem); botao.style.width = `${imagem.width / 1086 * 100}%`;
-        botao.style.left = `${item.x}%`; botao.style.top = `${item.y}%`;
+        botao.append(imagem); atualizarBotao(botao,item);
         botao.onclick = () => selecionar(item);
         botao.onpointerdown = evento => {
           evento.preventDefault(); botao.focus({ preventScroll: true }); selecionar(item); botao.setPointerCapture(evento.pointerId);
           const rect = desenho.getBoundingClientRect(), inicio = { x: evento.clientX, y: evento.clientY, px: item.x, py: item.y };
           botao.onpointermove = e => {
-            item.x = limite(inicio.px + (e.clientX - inicio.x) / rect.width * 100, Math.max(0, 100 - imagem.width / 1086 * 100));
+            item.x = limite(inicio.px + (e.clientX - inicio.x) / rect.width * 100, Math.max(0, 100 - botao.offsetWidth / rect.width * 100));
             item.y = limite(inicio.py + (e.clientY - inicio.y) / rect.height * 100, Math.max(0, 100 - botao.offsetHeight / rect.height * 100));
             botao.style.left = `${item.x}%`; botao.style.top = `${item.y}%`; selecionar(item);
           };
@@ -159,12 +250,13 @@
       estado.textos.forEach(item => {
         const botao = estado.criarBotao(item);
         // Mantém a caixa inteira no mapa após editar o texto ou mudar a tela.
-        const largura = botao.firstChild.width / 1086 * 100;
+        const largura = botao.firstChild.width * (item.escalaX ?? 1) / 1086 * 100;
         item.x = limite(item.x, Math.max(0, 100 - largura)); botao.style.left = `${item.x}%`;
-        const altura = botao.firstChild.height / 1448 * 100;
+        const altura = botao.firstChild.height * (item.escalaY ?? 1) / 1448 * 100;
         item.y = limite(item.y, Math.max(0, 100 - altura)); botao.style.top = `${item.y}%`;
         estado.camada.append(botao);
       });
+      estado.atualizarAlcas();
     }
     formulario();
     const larguras = new Map();
@@ -209,8 +301,15 @@
         dados.cabecalho.campos.forEach(c => { if (!c || typeof c.nome !== 'string' || c.nome.length > 60 || typeof c.valor !== 'string' || c.valor.length > 200) falhar(); });
         Object.entries(dados.textos).forEach(([id, textos]) => {
           if (!Object.hasOwn(vistas, id) || !Array.isArray(textos) || textos.length > 50) falhar();
-          textos.forEach(t => { if (!t || typeof t.texto !== 'string' || t.texto.length > 500 || !Number.isFinite(t.x) || t.x < 0 || t.x > 100 || !Number.isFinite(t.y) || t.y < 0 || t.y > 100) falhar(); });
+          textos.forEach(t => {
+            if (!t || typeof t.texto !== 'string' || t.texto.length > 500 || !Number.isFinite(t.x) || t.x < 0 || t.x > 100 || !Number.isFinite(t.y) || t.y < 0 || t.y > 100) falhar();
+            for (const fator of [t.escalaX,t.escalaY]) if (fator !== undefined && (!Number.isFinite(fator) || fator < .001 || fator > 4)) falhar();
+            if (t.giro !== undefined && (!Number.isFinite(t.giro) || Math.abs(t.giro)>2*Math.PI)) falhar();
+          });
         });
+      },
+      definirCabecalho(dados) {
+        cabecalho = copiar(dados); formulario(); atualizarCabecalho();
       },
       restaurar(dados) {
         cabecalho = copiar(dados?.cabecalho || { ativo: false, campos: [] });
@@ -226,7 +325,12 @@
         const ctx = canvas.getContext('2d');
         (dados.textos[id] || []).filter(t => t.texto.trim()).forEach(t => {
           const imagem = imagemTexto(t.texto, dados.estilos?.[id] || estiloTexto(id)); const escala = canvas.width / 1086;
-          ctx.drawImage(imagem, t.x * canvas.width / 100, t.y * canvas.height / 100, imagem.width * escala, imagem.height * escala);
+          const w = imagem.width*escala*(t.escalaX ?? 1), h = imagem.height*escala*(t.escalaY ?? 1);
+          ctx.save();
+          ctx.translate(t.x*canvas.width/100+w/2,t.y*canvas.height/100+h/2);
+          ctx.rotate(t.giro ?? 0);
+          ctx.drawImage(imagem,-w/2,-h/2,w,h);
+          ctx.restore();
         });
         canvas = finalizar(canvas);
         const topo = imagemCabecalho(dados.cabecalho); if (!topo) return canvas;
