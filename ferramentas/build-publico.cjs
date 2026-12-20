@@ -5,6 +5,16 @@ if(path.dirname(dest)!==root||!path.basename(dest).startsWith('dist-publico'))th
 if(fs.existsSync(dest))throw new Error('dist-publico já existe. Use uma pasta limpa de implantação para não manter arquivos antigos.');
 fs.mkdirSync(dest);
 const files=new Set(['index.html','login.html','app.html','recuperar-senha.html','_headers']);
+const arquivosRecorte = [
+ 'recorte-inteligente.mjs',
+ 'assets/vendor/mediapipe/LICENSE',
+ 'assets/vendor/mediapipe/NOTICE',
+ 'assets/vendor/mediapipe/vision_bundle.mjs',
+ 'assets/vendor/mediapipe/magic-touch-part1.bin',
+ 'assets/vendor/mediapipe/magic-touch-part2.bin',
+ 'assets/vendor/mediapipe/wasm/vision_wasm_internal.wasm'
+];
+for(const arquivo of arquivosRecorte)files.add(arquivo);
 for(const name of ['index.html','login.html','app.html','recuperar-senha.html']){
  const text=fs.readFileSync(path.join(root,name),'utf8');
  for(const match of text.matchAll(/(?:src|href)="([^"?#]+)(?:[?#][^"]*)?"/g)){
