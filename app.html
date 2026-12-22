@@ -86,7 +86,14 @@
  [data-recorte-inteligente-acoes][hidden], [data-contorno-acoes][hidden], [data-contorno-tela][hidden] { display:none }
  [data-imagens-editor] button, [data-imagens-editor] input, [data-destino-lesao] select { min-height:44px }
  [data-imagens-editor] button { max-width:100%; min-width:0; padding:6px 10px; white-space:normal; overflow-wrap:anywhere; border-radius:8px }
- </style></head>
+ </style><style>
+    [data-ponto-colo]{position:absolute;width:11px;height:11px;border:2px solid #f5f2e9;
+      background:#42603d;border-radius:50%;transform:translate(-50%,-50%);z-index:8;
+      box-shadow:0 0 0 1px #42603d;pointer-events:none}
+    [data-imagem-colo][hidden],[data-ponto-colo][hidden]{display:none}
+    .opcao-vista--especiais label.opcao-vista[hidden]{display:none}
+    [data-mapa-editor^="histerectomia-"] [data-toque-colo]:focus-visible{outline:2px solid #acbb8d}
+  </style></head>
   <body class="autenticacao-pendente">
 <svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none"><defs><filter id="cor-v3-unicorno-direito" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.0671 -0.2618 0.1947 0 0 0.2757 0.5661 0.1581 0 0 0.2908 -0.2538 0.9629 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-unicorno-comunicante" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.173 -0.5337 0.3607 0 0 0.233 0.5464 0.2206 0 0 0.2037 -0.1909 0.9872 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.0108 -0.1301 0.1192 0 0 0.1195 0.8097 0.0708 0 0 0.1097 -0.1467 1.0369 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-septo-completo" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="0.9339 0.0503 0.0158 0 0 -0.0178 1.0462 -0.0284 0 0 -0.0132 0.0413 0.9718 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-septo-parcial" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1.0033 -0.34 0.3367 0 0 0.2466 0.5152 0.2383 0 0 0.2138 -0.1084 0.8947 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-obstrucao-direita" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="0.9651 0.008 0.0268 0 0 0.0608 0.9536 -0.0144 0 0 0.0767 -0.0914 1.0147 0 0 0 0 0 1 0"/></filter><filter id="cor-v3-didelfo-obstrucao-esquerda" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="0.9615 0.0383 0.0002 0 0 -0.0069 1.0501 -0.0432 0 0 -0.0195 0.0573 0.9622 0 0 0 0 0 1 0"/></filter></defs></svg>
 
@@ -480,6 +487,13 @@
             <div data-opcoes-histerectomia hidden>
 <label class="rotulo-mapa-especial" for="tipo-histerectomia">Tipo de histerectomia</label>
 <select id="tipo-histerectomia" data-tipo-histerectomia><option value="parcial">Parcial — colo preservado</option><option value="total">Total — sem colo</option></select>
+<label class="rotulo-mapa-especial" for="plano-histerectomia">Vista</label>
+<select id="plano-histerectomia" data-plano-histerectomia>
+  <option value="coronal">Coronal</option>
+  <option value="sagital">Sagital</option>
+  <option value="ambas">Ambas</option>
+</select>
+<p class="mensagem-formulario" data-aviso-plano-histerectomia hidden>Para esta combinação de ovários, está disponível a vista coronal.</p>
 <label class="rotulo-mapa-especial" for="ovarios-histerectomia">Ovários</label>
 <select id="ovarios-histerectomia" data-ovarios-histerectomia><option value="preservados">Ambos preservados</option><option value="direita">Ooforectomia direita</option><option value="esquerda">Ooforectomia esquerda</option><option value="bilateral">Ooforectomia bilateral</option></select>
 </div><div data-opcoes-hidrosalpinge hidden>
@@ -704,7 +718,41 @@
             <figcaption>Arraste a lesão ou o texto com nome e medidas para ajustar suas posições</figcaption>
           </figure>
         </section>
-        <section class="vista-manual" data-vista-manual="histerectomia-parcial-preservados" aria-labelledby="titulo-histerectomia-parcial-preservados" hidden>
+        <section class="vista-manual" data-vista-manual="histerectomia-parcial-sagital" aria-labelledby="titulo-histerectomia-parcial-sagital" hidden>
+  <h2 class="secao-dados__titulo" id="titulo-histerectomia-parcial-sagital">Histerectomia parcial — vista sagital</h2>
+  <button type="button" class="botao botao--secundario" data-editar-vista="histerectomia-parcial-sagital" aria-pressed="false">Editar vista sagital</button>
+  <div class="mapa-editor__orgaos-acoes">
+  <button type="button" class="botao botao--secundario" data-movimentar-colo aria-pressed="false" disabled>Movimentar colo</button>
+  <button type="button" class="botao botao--secundario" data-restaurar-colo disabled>Restaurar posição original</button>
+</div>
+
+  <figure class="mapa-visual mapa-editor" data-mapa-editor="histerectomia-parcial-sagital" tabindex="0" aria-label="Histerectomia parcial — vista sagital">
+    <div class="mapa-editor__desenho">
+      <img src="assets/histerectomias/parcial-sagital-visitante.png" data-mapa-base data-src-clinica="assets/histerectomias/parcial-sagital-clinica.png" data-src-visitante="assets/histerectomias/parcial-sagital-visitante.png" alt="Histerectomia parcial — vista sagital" draggable="false" loading="lazy">
+      <canvas class="mapa-editor__orgaos" data-imagem-colo width="1087" height="1447" aria-hidden="true" hidden></canvas>
+<div class="mapa-editor__orgaos-toque" data-toque-colo hidden tabindex="-1" aria-label="Arraste o colo ou use as setas. Home restaura a posição inicial."></div>
+<span data-ponto-colo hidden aria-hidden="true"></span>
+
+      <div class="mapa-editor__camada" data-camada-editor="histerectomia-parcial-sagital" aria-label="Lesões adicionadas à vista sagital"></div>
+    </div>
+  </figure>
+  <p class="mensagem-formulario" data-estado-colo role="status" hidden></p>
+</section>
+
+<section class="vista-manual" data-vista-manual="histerectomia-total-sagital" aria-labelledby="titulo-histerectomia-total-sagital" hidden>
+  <h2 class="secao-dados__titulo" id="titulo-histerectomia-total-sagital">Histerectomia total — vista sagital</h2>
+  <button type="button" class="botao botao--secundario" data-editar-vista="histerectomia-total-sagital" aria-pressed="false">Editar vista sagital</button>
+
+  <figure class="mapa-visual mapa-editor" data-mapa-editor="histerectomia-total-sagital" tabindex="0" aria-label="Histerectomia total — vista sagital">
+    <div class="mapa-editor__desenho">
+      <img src="assets/histerectomias/total-sagital-visitante.png" data-mapa-base data-src-clinica="assets/histerectomias/total-sagital-clinica.png" data-src-visitante="assets/histerectomias/total-sagital-visitante.png" alt="Histerectomia total — vista sagital" draggable="false" loading="lazy">
+
+      <div class="mapa-editor__camada" data-camada-editor="histerectomia-total-sagital" aria-label="Lesões adicionadas à vista sagital"></div>
+    </div>
+  </figure>
+
+</section>
+<section class="vista-manual" data-vista-manual="histerectomia-parcial-preservados" aria-labelledby="titulo-histerectomia-parcial-preservados" hidden>
 <h2 class="secao-dados__titulo" id="titulo-histerectomia-parcial-preservados">Histerectomia parcial — ovários preservados</h2>
 <button class="botao botao--secundario" type="button" data-editar-vista="histerectomia-parcial-preservados" aria-pressed="false">Editar Histerectomia parcial — ovários preservados</button>
 <figure class="mapa-visual mapa-editor" data-mapa-editor="histerectomia-parcial-preservados"><div class="mapa-editor__desenho">
@@ -1182,7 +1230,7 @@
     <script src="contador-exportacoes.js?v=20261125-copiar"></script>
     <script src="painel-adesao.js?v=privacidade-20261118"></script>
     <script src="assinatura-imagem.js?v=20261205-v5"></script><script src="configuracoes.js?v=personalizacao-v17"></script><script src="preferencias-mapas.js?v=lado-a-lado"></script>
-    <script src="identidade-editavel.js?v=areas-protegidas-20261220"></script><script src="mullerianas-menu.js?v=20261201"></script><script src="histerectomias.js?v=histerectomias-20261110"></script><script src="prototipo.js?v=atalhos-pdf-20261215"></script>
+    <script src="identidade-editavel.js?v=areas-protegidas-20261220"></script><script src="mullerianas-menu.js?v=20261201"></script><script src="histerectomias.js?v=histerectomia-sagital-20261221"></script><script src="prototipo.js?v=atalhos-pdf-20261215"></script>
     <link rel="stylesheet" href="utero-coronal.css?v=utero-20261112" />
     <script src="assets/vendor/jspdf-4.2.1.umd.min.js"></script>
     <script src="fusao-integracao.js?v=contador-20261031-1"></script>
@@ -1217,7 +1265,11 @@
       <script src="mioma-submucoso.js?v=miomas-20261207"></script>
       <script src="tamanho-orgaos.js?v=movimentos-20261214"></script>
       <script src="manto-serosa.js?v=imagens-publicadas-20261218"></script>
-      <script src="imagens-editor.js?v=biblioteca-alturas-sincronizadas"></script><script src="editor-manual.js?v=areas-protegidas-20261220"></script>
+      <script src="imagens-editor.js?v=biblioteca-alturas-sincronizadas"></script><script src="tecido-ao-redor-do-colo.js?v=histerectomia-sagital-20261221"></script>
+      <script src="cavidade-anterior.js?v=histerectomia-sagital-20261221"></script>
+      <script src="juncao-posterior.js?v=histerectomia-sagital-20261221"></script>
+      <script src="colo-sagital-editor.js?v=histerectomia-sagital-20261221"></script>
+      <script src="editor-manual.js?v=histerectomia-sagital-20261221"></script>
       <script src="historico-manual.js?v=mapas-associados-20261217"></script>
       <script src="ordem-lesoes.js?v=ordem-lesoes-20261118"></script>
       <script src="personalizar-editor.js?v=medidas-20261206"></script>

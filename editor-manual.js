@@ -62,7 +62,7 @@
   if (!camada || !controles) return;
 
   const vistaFalha = "falha-peritoneal-sagital";
-  const ehVistaSagital = vista => vista === "sagital" || vista === vistaFalha;
+  const ehVistaSagital = vista => vista === "sagital" || vista === vistaFalha || window.endocartaHisterectomias.ehSagital(vista);
   const ehVistaAbdominal = vista => vista === 'parede-abdominal' || vista === 'ceco-apendice-ileo-diafragma';
   const mapasManuais = Array.from(document.querySelectorAll("[data-mapa-editor]"));
   function zonasDeIdentificacao(mapa, camadaDoDesenho) {
@@ -1395,11 +1395,15 @@
     const opcoesHidrosalpinge = document.querySelector('[data-opcoes-hidrosalpinge]');
     if (opcoesHidrosalpinge) opcoesHidrosalpinge.hidden = escolha !== 'especiais' || document.querySelector('[data-mapa-especial]').value !== 'hidrosalpinge';
     document.querySelector('[data-opcoes-histerectomia]').hidden = escolha !== 'especiais' || document.querySelector('[data-mapa-especial]').value !== 'histerectomia';
+    const escolhidaHisterectomia = escolha === 'especiais' && document.querySelector('[data-mapa-especial]').value === 'histerectomia';
+    opcaoEspecialSagital.hidden = escolhidaHisterectomia;
+    window.endocartaColoSagital?.desativar();
     opcaoEspecialSagital.querySelector('span').textContent =
       ehVistaSagital(resolverVista('especiais')) ? 'Incluir coronal' : 'Incluir sagital';
     opcaoCoronalAbdominal.hidden = !ehVistaAbdominal(resolverVista('especiais'));
     window.endocartaMullerianas.mostrar(escolha === 'especiais' && document.querySelector('[data-mapa-especial]').value === 'malformacoes-mullerianas');
     const vistasVisiveis = vistasDaEscolha(escolha);
+    window.endocartaColoSagital?.mostrar(vistasVisiveis.includes('histerectomia-parcial-sagital'));
     atualizarLayout(escolha);
     if (destinoLesao) {
       destinoLesao.hidden = vistasVisiveis.length < 2;
@@ -1425,6 +1429,9 @@
 
   function vistasDaEscolha(escolha) {
     if (escolha === 'ambas') return ['coronal', 'sagital'];
+    if (escolha === 'especiais' && document.querySelector('[data-mapa-especial]').value === 'histerectomia') {
+      return window.endocartaHisterectomias.vistas();
+    }
     const vista = resolverVista(escolha);
     if (escolha !== 'especiais') return [vista];
     if (ehVistaAbdominal(vista) && incluirCoronalAbdominal.checked) {
@@ -1436,6 +1443,7 @@
   function vistasDaPaisagem(escolha = document.querySelector('input[name="vistas-editor"]:checked')?.value) {
     if (escolha !== 'especiais') return ['coronal', 'sagital'];
     const vistas = vistasDaEscolha(escolha);
+    if (document.querySelector('[data-mapa-especial]').value === 'histerectomia') return vistas;
     return vistas.length > 1 ? vistas : parDaPaisagem(vistas[0]);
   }
 
@@ -1447,8 +1455,8 @@
     if (vista === 'coronal') return 'Coronal';
     if (vista === 'sagital') return 'Sagital';
     const nomeMulleriana=window.endocartaMullerianas.nome(vista); if(nomeMulleriana)return nomeMulleriana;
-    const histerectomia = window.endocartaHisterectomias.modelos.find(m => m.id === vista);
-    if (histerectomia) return histerectomia.nome;
+    const histerectomia = window.endocartaHisterectomias.nome(vista);
+    if (histerectomia) return histerectomia;
     const lado = document.querySelector(`[data-lado-hidrosalpinge] option[value="${vista}"]`);
     if (lado) return `Hidrosalpinge ${lado.textContent.toLowerCase()}`;
     return document.querySelector(`[data-mapa-especial] option[value="${vista}"]`)?.textContent || vista;
@@ -1458,6 +1466,7 @@
     const mapa = mapasManuais.find(function (item) { return item.dataset.mapaEditor === vista; });
     if (!mapa || mapa.closest("[data-vista-manual]")?.hidden) return;
     if (vista !== vistaAtiva) {
+      if (!window.endocartaHisterectomias.ehSagital(vista)) window.endocartaColoSagital?.desativar();
       window.endocartaIdentidade?.desselecionar();
       definirCaneta(null);
       selecoesPorVista.set(vistaAtiva, selecionada);
@@ -2397,7 +2406,7 @@
   }
   function uteroDaVista(vista) { return vista==='coronal'?window.endomapaUteroCoronal:vista==='sagital'?window.endomapaUtero:vista===vistaFalha?window.endocartaFalhaPeritoneal?.utero:null; }
   function orgaosDaVista(vista) { return window.endomapaOrgaos?.paraVista?.(vista)||(vista==='coronal'?window.endomapaOrgaos:null); }
-  function fotografarOrgaos(vista, divulgacao = false) { return window.endocartaTamanhoOrgaos?.fotografar(vista, divulgacao === true)||window.endocartaFalhaPeritoneal.fotografar(vista)||window.endomapaParede?.fotografar(vista)||window.endomapaUteroCoronal?.fotografar(vista)||window.endomapaTubas?.fotografar(vista)||window.endomapaUtero?.fotografar(vista)||orgaosDaVista(vista)?.fotografar(vista); }
+  function fotografarOrgaos(vista, divulgacao = false) { return window.endocartaColoSagital?.fotografar(vista) || window.endocartaTamanhoOrgaos?.fotografar(vista, divulgacao === true)||window.endocartaFalhaPeritoneal.fotografar(vista)||window.endomapaParede?.fotografar(vista)||window.endomapaUteroCoronal?.fotografar(vista)||window.endomapaTubas?.fotografar(vista)||window.endomapaUtero?.fotografar(vista)||orgaosDaVista(vista)?.fotografar(vista); }
   window.addEventListener('endomapa:movimentar-parede',()=>{ativarVista('parede-abdominal');definirCaneta(null);controles.hidden=true;});
   document.querySelector('[data-inserir-lesao-uterina]')?.addEventListener('click', () => {
     if (!window.endocartaManto?.inserir(vistaAtiva)) mostrar('Escolha a vista coronal ou sagital e aguarde o carregamento do mapa.');
@@ -2526,7 +2535,7 @@
         tracos: JSON.parse(JSON.stringify(canetas.get(vista).tracos)),
       };
     });
-    return { versao: 1, tamanhosOrgaos: window.endocartaTamanhoOrgaos?.capturar(), anotacoesOcultas, histerectomia: window.endocartaHisterectomias.capturar(), especialSagital: incluirSagital.checked, especialCoronal: incluirCoronalAbdominal.checked, documento: documento?.capturar(), escalaCinza: Boolean(opcaoEscalaCinza?.checked), transparenciaCinza: obterTransparenciaCinza(), escolha: document.querySelector('input[name="vistas-editor"]:checked')?.value || 'coronal', especial: document.querySelector('[data-mapa-especial]').value==='malformacoes-mullerianas' ? window.endocartaMullerianas.vista() : document.querySelector('[data-mapa-especial]').value, hidrosalpinge: document.querySelector('[data-lado-hidrosalpinge]')?.value || 'hidrosalpinge-direita', ativa: vistaAtiva, vistas };
+    return { versao: 1, coloSagital: window.endocartaColoSagital?.estado(), tamanhosOrgaos: window.endocartaTamanhoOrgaos?.capturar(), anotacoesOcultas, histerectomia: window.endocartaHisterectomias.capturar(), especialSagital: incluirSagital.checked, especialCoronal: incluirCoronalAbdominal.checked, documento: documento?.capturar(), escalaCinza: Boolean(opcaoEscalaCinza?.checked), transparenciaCinza: obterTransparenciaCinza(), escolha: document.querySelector('input[name="vistas-editor"]:checked')?.value || 'coronal', especial: document.querySelector('[data-mapa-especial]').value==='malformacoes-mullerianas' ? window.endocartaMullerianas.vista() : document.querySelector('[data-mapa-especial]').value, hidrosalpinge: document.querySelector('[data-lado-hidrosalpinge]')?.value || 'hidrosalpinge-direita', ativa: vistaAtiva, vistas };
   }
 
   function chaveModelo(src, nome) {
@@ -2573,6 +2582,7 @@
     const falhar = () => { throw new Error('Esta montagem contém dados incompatíveis. O mapa aberto foi preservado.'); };
     if (montagem?.versao !== 1 || !montagem.vistas || !['coronal','sagital','ambas','especiais'].includes(montagem.escolha) || !especiais.includes(montagem.especial) || !ids.includes(montagem.ativa)) falhar();
     window.endocartaHisterectomias.validar(montagem.histerectomia);
+    window.endocartaColoSagital?.validar(montagem.coloSagital);
     const lados = ['hidrosalpinge-direita','hidrosalpinge-esquerda','hidrosalpinge-bilateral'];
     if(montagem.anotacoesOcultas!==undefined&&typeof montagem.anotacoesOcultas!=="boolean")falhar();
     if (montagem.escalaCinza !== undefined && typeof montagem.escalaCinza !== 'boolean') falhar();
@@ -2585,7 +2595,7 @@
     // Montagens anteriores à hidrosalpinge não possuem as três novas vistas.
     const vistas = { ...montagem.vistas };
     for (const id of ids.filter(id => id.startsWith("mulleriana-"))) if (!Object.hasOwn(vistas,id)) vistas[id]={lesoes:[],tracos:[]};
-    for (const modelo of window.endocartaHisterectomias.modelos) if (!Object.hasOwn(vistas, modelo.id)) vistas[modelo.id] = {lesoes:[],tracos:[]};
+    for (const modelo of [...window.endocartaHisterectomias.modelos, ...window.endocartaHisterectomias.sagitais]) if (!Object.hasOwn(vistas, modelo.id)) vistas[modelo.id] = {lesoes:[],tracos:[]};
     // Mapas salvos antes do mapa abdominal continuam abrindo sem esta vista.
     if (!Object.hasOwn(vistas, 'ceco-apendice-ileo-diafragma')) vistas['ceco-apendice-ileo-diafragma'] = {lesoes:[],tracos:[]};
     if (!Object.hasOwn(vistas, 'parede-abdominal')) vistas['parede-abdominal'] = {lesoes:[],tracos:[]};
@@ -2728,7 +2738,12 @@
     }
     if (window.endocartaMullerianas.selecionar(montagem.especial)) seletorEspecial.value='malformacoes-mullerianas';
     else seletorEspecial.value = montagem.especial;
-    window.endocartaHisterectomias.restaurar(montagem.histerectomia);
+    const histerectomia = montagem.especial === 'histerectomia' && !montagem.histerectomia?.plano &&
+      montagem.especialSagital && (montagem.histerectomia?.ovarios ?? 'preservados') === 'preservados'
+        ? { tipo: 'parcial', ovarios: 'preservados', ...montagem.histerectomia, plano: 'ambas' }
+        : montagem.histerectomia;
+    window.endocartaHisterectomias.restaurar(histerectomia);
+    window.endocartaColoSagital?.restaurar(montagem.coloSagital);
     const ladoHidrosalpinge = document.querySelector('[data-lado-hidrosalpinge]');
     if (ladoHidrosalpinge) ladoHidrosalpinge.value = montagem.hidrosalpinge || 'hidrosalpinge-direita';
     incluirSagital.checked = montagem.especialSagital === true;
@@ -2745,13 +2760,14 @@
   function paisagemTemConteudo() {
     return vistasDaPaisagem().some(vista => {
       const mapa = mapasManuais.find(item => item.dataset.mapaEditor === vista);
-      return ehVistaAbdominal(vista) || vista === vistaFalha ||
+      return window.endocartaHisterectomias.ehSagital(vista) || ehVistaAbdominal(vista) || vista === vistaFalha ||
         window.endocartaTamanhoOrgaos?.alterada(vista) || window.endocartaAnastomoses.tem(vista) ||
         mapa.querySelector(".lesao-editavel") || window.endocartaManto?.estado(vista) || canetas.get(vista)?.tracos.length ||
         documento?.temTexto(vista) || fotografarOrgaos(vista);
     });
   }
   function vistaTemConteudo() {
+    if (window.endocartaHisterectomias.ehSagital(vistaAtiva)) return true;
     return !(!window.endocartaManto?.estado(vistaAtiva) && !window.endocartaTamanhoOrgaos?.alterada(vistaAtiva) && !window.endocartaAnastomoses.tem(vistaAtiva) && !camada.querySelector(".lesao-editavel") && !canetas.get(vistaAtiva)?.tracos.length && !documento?.temTexto(vistaAtiva) && !orgaosDaVista(vistaAtiva)?.alterado(vistaAtiva) && !window.endomapaUtero?.alterado(vistaAtiva) && !window.endomapaUteroCoronal?.alterado(vistaAtiva) && !window.endomapaTubas?.alterado(vistaAtiva) && vistaAtiva !== 'parede-abdominal' && vistaAtiva !== vistaFalha);
   }
 
@@ -2953,7 +2969,7 @@
           ? obterFonteDaBase(camadaDaCaptura, true) : null;
         return { vista, segundaPagina, semContatos: semLogo, baseSemLogo, identidadeContatos:window.endocartaIdentidade?.capturar(vista)?.endocarta, rotulosAnastomoses:window.endocartaAnastomoses.capturarRotulos(vista), anastomoses: window.endocartaAnastomoses.capturar(vista), orgaos: fotografarOrgaos(vista, divulgacao), documento: documento?.capturar(true), base, assinatura: divulgacao ? null : fotografarAssinatura(camadaDaCaptura, { semLogo, semAssinatura: segundaPagina }), lesoes: fotografarLesoes(camadaDaCaptura), caneta: fotografarCaneta(camadaDaCaptura) };
       });
-      if (!capturas.some(function (captura) { return ehVistaAbdominal(captura.vista) || captura.anastomoses.length || captura.lesoes.length || captura.lesoes.mantoSerosa || captura.orgaos || captura.caneta || captura.documento?.textos[captura.vista]?.some(t => t.texto.trim()); })) {
+      if (!capturas.some(function (captura) { return window.endocartaHisterectomias.ehSagital(captura.vista) || ehVistaAbdominal(captura.vista) || captura.anastomoses.length || captura.lesoes.length || captura.lesoes.mantoSerosa || captura.orgaos || captura.caneta || captura.documento?.textos[captura.vista]?.some(t => t.texto.trim()); })) {
         estadoMapa.textContent = "Adicione pelo menos uma lesão, um texto ou um desenho às vistas selecionadas antes de gerar o PDF.";
         return;
       }
